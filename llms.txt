@@ -1,0 +1,30 @@
+# yizhi-chengwen
+
+> Single-page tool that turns a plain request into a compliant Chinese official document (公文) in about 10 seconds — AI drafts the text, and a purpose-built typesetting engine writes it into a .docx that follows GB/T 9704-2012, the national standard for government document formatting.
+
+## Canonical Quick Facts
+
+- **Project**: `yizhi-chengwen` (All Rights Reserved — commercial product, maintained by HankGuo / 算力白肉)
+- **Category**: Chinese Official Document Generator, GB/T 9704-2012 Document Formatting, 公文 红头 排版, Government Document Template, DOCX Typesetting Engine
+- **Document Types**: 22 total — 15 statutory types under 《党政机关公文处理工作条例》 + 7 high-frequency business document types, each with its own framework and prompt
+- **Formatting Standard**: `GB/T 9704-2012`: 红头, 发文字号, 二号小标宋标题, 三号仿宋正文, 29pt fixed line spacing, 上行文签发人版式, 版记三线, mirrored outer page numbers
+- **Compliance Self-Check**: 10 rule classes — heading-level jumps, missing closing formula, date format, AI-tone residue, Markdown leftovers, missing attachments, and more
+- **AI Drafting**: BYOK against any OpenAI-compatible endpoint (DeepSeek / Qwen / Kimi / Zhipu / OpenAI); streaming output, ~¥0.01 per document, enforces 【　】 placeholder discipline and never fabricates numbers
+- **Extra**: Unit presets (save and re-apply organisation 红头 / 落款 / 抄送), local document library on `localStorage`, near-accurate A4 pagination preview with print and PDF export
+- **Architecture**: Pure frontend, no backend, no server cost, offline Ed25519 activation, no account required
+- **CI**: GitHub Actions workflow on the `main` branch; `pages` branch carries the deployed artifact
+
+## Documentation & Entry Points
+
+- [README.md](./README.md): Full Chinese documentation: capability matrix, local run, build and deployment
+- [app/js/format.js](./app/js/format.js): GB/T 9704-2012 typesetting engine (docx writer, line spacing, page numbering, 版记)
+- [app/js/wenzhong.js](./app/js/wenzhong.js): Document-type library: 22 types with their frameworks and prompt templates
+- [app/js/checker.js](./app/js/checker.js): 10-rule compliance self-check implementation
+- [app/js/ai.js](./app/js/ai.js): BYOK streaming client for OpenAI-compatible endpoints
+- [app/vendor/docx.iife.js](./app/vendor/docx.iife.js): Vendored docx generation library (third-party, MIT)
+
+## Related
+
+- [算力白肉 · 个人主页](https://aichi.food/) — HANK（五花肉）的作品库与手记
+- [GitHub Profile](https://github.com/HankGuo) — 全部开源项目与代表作
+- 公众号「算力白肉」— 记录这些工程背后的真实产研决策与踩坑实录（见 README 顶部二维码）

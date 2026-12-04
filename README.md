@@ -5,6 +5,31 @@
 
 **线上地址：https://hankguo.github.io/yizhi-chengwen/** （GitHub Pages，main 为源码、pages 分支为部署产物）
 
+### English Summary
+
+**一纸成文 (YiZhi ChengWen)** is a **single-page tool that turns a plain request into a compliant Chinese
+official document (公文) in about 10 seconds** — AI drafts the text, and a purpose-built typesetting engine
+writes it into a `.docx` that follows **`GB/T 9704-2012`**, the national standard for government document
+formatting.
+
+- **22 document types** — 15 statutory types under 《党政机关公文处理工作条例》 + 7 common business documents
+- **Standard-compliant typesetting** — 红头 / 发文字号 / 二号小标宋标题 / 三号仿宋正文 / 29pt fixed line
+  spacing / 签发人版式 / 版记三线 / mirrored outer page numbers
+- **10-rule self-check** — heading-level jumps, missing closing formula, date format, AI-tone residue, Markdown
+  leftovers, missing attachments, and more
+- **BYOK** — any OpenAI-compatible endpoint (DeepSeek / Qwen / Kimi / Zhipu / OpenAI); ~¥0.01 per document
+- **Zero backend** — pure frontend, no account, no server cost; offline Ed25519 activation
+
+> Keywords: `GB/T 9704-2012` · `Chinese official document generator` · `公文 红头 排版` · `GB standard document formatting`
+> `docx typesetting engine` · `government document template` · `AI drafting for 公文` · `红头文件生成`
+> `chinese government document compliance checker`
+
+<p align="center">
+  <img src="./assets/wechat_qr.jpg" alt="公众号「算力白肉」二维码" width="150"/>
+  <br/>
+  <sub>📮 <b>公众号「算力白肉」</b> —— 记录这些工程背后的真实产研决策与踩坑实录 · 微信扫一扫关注</sub>
+</p>
+
 ![选择文种](docs/screenshots/01-选择文种.png)
 
 ## 产品能力
