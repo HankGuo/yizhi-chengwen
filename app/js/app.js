@@ -14,6 +14,13 @@ window.App = (function () {
     aiCtrl: null,
   };
 
+  window.BatchPanel({
+    allowed: () => window.License.canUse(state.wz),
+    read: () => ({
+      wz: state.wz, form: { ...state.form }, opts: { ...state.opts }, body: $('#bodyText').value,
+    }),
+  });
+
   const revisions = window.RevisionPanel({
     read: () => ({ body: $('#bodyText').value, source: state.form }),
     write(value) {
@@ -324,6 +331,7 @@ window.App = (function () {
   function renderGate() {
     const gated = !window.License.canUse(state.wz);
     $('#dlBtn').disabled = gated;
+    $('#batchOpen').disabled = gated;
     const gate = $('#dlGate');
     gate.classList.toggle('hidden', !gated);
     if (gated) gate.innerHTML = `<i class="ph ph-lock-key"></i> 专业版文种 <button class="btn btn-primary" style="padding:4px 12px;font-size:12px" id="gateBtn">去激活</button>`;

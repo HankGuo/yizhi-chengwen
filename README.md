@@ -1,6 +1,6 @@
 # 一纸成文（YiZhi ChengWen）
 
-> **写稿、逐段审改，再交付 Word。** 可纯本地工作，也可接入自行选择的 AI 服务。
+> **一份模板，最多 200 份独立 Word。改一行，只补发一份。** 可纯本地工作，也可接入自行选择的 AI 服务。
 > 无后端 · 免安装 · 买断制商业产品。AI 请求由所选服务商计费。
 
 **线上地址：https://hankguo.github.io/yizhi-chengwen/** （GitHub Pages，main 为源码、pages 分支为部署产物）
@@ -10,6 +10,7 @@
 **YiZhi ChengWen** helps teams review and typeset Chinese administrative drafts.
 Paste a colleague’s revision or generate a proposal using your own provider.
 Compare paragraphs on-device, keep the original by default, then export the chosen text as DOCX.
+An offline CSV/TSV merge produces separate DOCX files, reissues only new or changed records against a saved manifest, and reconciles the combined file set locally.
 The template implements selected GB/T 9704-2012 layout rules, not certification.
 
 - **22 document types** — 15 statutory types under 《党政机关公文处理工作条例》 + 7 common business documents
@@ -32,6 +33,28 @@ The template implements selected GB/T 9704-2012 layout rules, not certification.
 
 ![选择文种](docs/screenshots/01-选择文种.png)
 
+## 名单套打：把「发文后又改了一个地点」做成可核对的补发
+
+1. 本分支打开「通知」，标题写 `关于【单位】参会的通知`，主送填 `【单位】`，正文写 `请派【人数】人到【地点】参会。特此通知。`。生成文书，点「名单套打 / 核件」。
+2. 粘贴下面的虚构数据，也可以从表格软件复制带表头的数据，或下载当前模板的空表头后导入 CSV。单号是长期不变的代号，请不要录入个人证件号码。
+3. 点「整批预检」，切换单号核对文字与提醒。确认之后下载 ZIP。**只给每位收件人对应的文件，不要转发整个包。** 先留存解压后的三份文件与清单。
+
+```csv
+单号,单位,人数,地点
+A01,培训组,12,一楼
+A02,演示组,20,二楼
+A03,摄影组,5,一楼
+```
+
+4. 只把演示组改成三楼，仍用**完整名单**，添加上次的 `manifest.json`。再次预检会显示 1 份变动、2 份沿用。增量包只包含 `doc-A02.docx` 和最新全量清单；需要时可强制全部重做。若上期单号缺席，请人工确认是移除还是漏行，程序不会撤回或删除旧文件。
+5. 解压并将新版与沿用件合并。在「解压后核件」选最新清单和全部 Word 文件，检查遗漏、错版、额外或重名文件。核对通过不代表收件人正确、已经验版或完成审批。
+
+**边界与隐私**：只认 UTF-8 CSV（英文逗号）与 TSV，单格至多 512 字符、单行；无公式计算，不读取 XLSX 或外部模板。单号为 1–24 位英文字母、数字、连字符、下划线，首位限字母或数字，文件按大写命名。严格匹配表头和输出变量，AI 要点不参与；空格会修剪。重复单号或重复文稿、空值、模板未配对、严重格式错误整批拒绝。日期、金额、接收单位的真实性仍需人工核对。导入文件 ≤2 MB、最多 32 个模板变量、展开含结构信息 ≤200 万字符，文件合计 ≤64 MiB。批量功能需 Web Crypto。名单不写入文稿库、不上传；模板仍按编辑器旧规则保存在浏览器。带密级的模板不能套打，勿使用涉密数据。
+
+清单保留代号、基于模板输出字段的 SHA-256 和每份实际文件的 SHA-256，不含正文；低熵输入可能被推断，清单和未加密包都要妥善保存。上期清单需来自可信来源，改变内容或版式可能触发多份更新；手改 Word 后摘要会变化。摘要不是数字签名。ZIP 目录采用固定日期，不表示签发时间。建议使用 Word/WPS 核对实际版式。
+
+**设计依据**：[Word 邮件合并](https://support.microsoft.com/en-us/word/use-mail-merge-to-personalize-letters)、[LibreOffice 按记录另存](https://help.libreoffice.org/latest/en-US/text/swriter/01/01150000.html) 已经可以批量生成信件；[Microsoft 用户关于拆分信件的讨论](https://learn.microsoft.com/en-us/answers/questions/5204309/mail-merge-saving-letters)反映了逐件归档的需求。本工具聚焦中文模板的差量补发和核件，不替代完整 Office 套件。
+
 ## 试用：只接受地点变动，不要改掉金额和规定
 
 在本分支运行本地版，选择免费文种「通知」。在正文中依次写三行：`地点在图书馆。`、`材料费20元。`、`未登记人员不得入场。`。
@@ -47,7 +70,7 @@ The template implements selected GB/T 9704-2012 layout rules, not certification.
 | 能力 | 说明 |
 |---|---|
 | 22 种文种 | 15 种法定公文（依据《党政机关公文处理工作条例》）+ 7 种高频事务文书，每种带标准框架与专属提示词 |
-| AI 拟稿（BYOK） | 接任意 OpenAI 兼容接口（DeepSeek/通义/Kimi/智谱/OpenAI），流式输出，费用依服务商而定；强制【　】占位纪律，不编造数字 |
+| AI 拟稿（BYOK） | 接任意 OpenAI 兼容接口（DeepSeek/通义/Kimi/智谱/OpenAI），流式输出，费用依服务商而定；提示模型用【　】保留未知内容，数字仍需核对 |
 | 国标排版引擎 | 红头、发文字号、二号小标宋标题、三号仿宋正文、29 磅固定行距、上行文签发人版式、单双页码外侧、版记三线，全部按 GB/T 9704-2012 写入 docx |
 | 附件说明 | 在「成文」中每行填写一个名称；忽略空行、保留手写编号，预览、文稿库及 Word 导出一致。仅写入说明，不嵌入附件文件。 |
 | 格式自查 | 层级跳级、规范结束语缺失、日期格式、AI 腔、Markdown 残留、附件遗漏等 10 类规则自动检查 |
@@ -91,6 +114,7 @@ python3 -m playwright install chromium
 python3 tests/attachments_e2e.py
 python3 tests/review_card_e2e.py
 python3 tests/revisions_e2e.py
+python3 tests/batch_e2e.py
 ```
 
 有本地 Chromium 时可跳过下载，设置 `CHROME_PATH` 为可执行文件路径。测试从本地页面填写免费文种，下载 DOCX 并解析段落、重开文稿、核对不同文稿间附件隔离；不调用 AI。正式使用前仍应在目标 WPS / Word 版本核对字体与分页。

@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="style.css">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%23B42318'/><text x='50' y='70' font-size='54' text-anchor='middle' fill='white' font-family='serif' font-weight='700'>文</text></svg>">
 <link rel="stylesheet" href="revisions.css">
+<link rel="stylesheet" href="batch.css">
 </head>
 <body>
 <header class="topbar">
@@ -132,6 +133,7 @@
         </div>
         <div class="action-bar">
           <button id="dlBtn" class="btn btn-primary btn-lg"><i class="ph ph-download-simple"></i> 下载 .docx</button>
+          <button id="batchOpen" class="btn btn-secondary"><i class="ph ph-files"></i> 名单套打 / 核件</button>
           <button id="reviewOpen" class="btn btn-secondary"><i class="ph ph-list-checks"></i> DOCX 验版卡</button>
           <span class="spacer"></span>
           <div id="dlGate" class="hidden"></div>
@@ -325,6 +327,57 @@
 </dialog>
 <script src="js/revisions.js"></script>
 <script src="js/revision-panel.js"></script>
+<dialog id="batchDialog" class="modal" aria-labelledby="batchTitle">
+  <div class="change-head">
+    <h2 id="batchTitle">名单套打</h2>
+    <p>把正文写成「请【单位】派【人数】人参加。」同名列填同一处。每行一份 Word，不自动发送。</p>
+    <p>名单仅在此窗口处理，关闭后清空。请勿处理涉密材料，导出包未经加密。</p>
+  </div>
+  <fieldset id="batchInputs">
+    <legend>01　导入完整名单</legend>
+    <p id="batchNames"></p>
+    <p>单号填固定代号（如 A01），不要用姓名或证件号。Excel 复制含表头的区域，或导入 UTF-8 CSV。最多 200 份。</p>
+    <label>名单文件 <input id="batchCsv" type="file" accept=".csv,.tsv,.txt"></label>
+    <textarea id="batchData" aria-label="完整名单" rows="5" autocomplete="off" spellcheck="false" placeholder="单号,单位,人数&#10;A01,培训组,12&#10;A02,演示组,20"></textarea>
+    <label>上期 manifest.json（选填）<input id="batchPast" type="file" accept=".json"></label>
+    <p>如有上期清单，名单仍需包含全部单号。默认只补发新增和变动文件，未改变的沿用旧文件。</p>
+    <div class="mail-tools">
+      <button id="batchCheck" class="btn btn-primary">整批预检</button>
+      <button id="batchStarter" class="btn btn-secondary">下载空表头</button>
+      <button id="batchForget" class="btn btn-secondary">移除上期清单</button>
+    </div>
+  </fieldset>
+  <section id="batchReview" hidden>
+    <h3>02　核稿 · <span id="batchSummary"></span></h3>
+    <strong id="batchCounts"></strong>
+    <p id="batchNotice"></p>
+    <div class="mail-tools">
+      <button id="batchPrev" class="btn btn-secondary">上一份</button>
+      <select id="batchList" aria-label="核对文稿"></select>
+      <button id="batchNext" class="btn btn-secondary">下一份</button>
+    </div>
+    <div id="batchInfo"></div>
+    <fieldset id="batchToggles">
+      <label id="batchFullRow"><input type="checkbox" id="batchFull"> 全量重做，不沿用旧文件</label>
+      <label><input type="checkbox" id="batchApprove"> 已核对内容、单号与收件人。此处仅预览文字，仍需验版。</label>
+    </fieldset>
+  </section>
+  <details id="batchVerify">
+    <summary>解压后核件 · 独立于当前稿件</summary>
+    <p>选择最新清单和全套文件（含沿用件），比对文件名与 SHA-256。只验字节，不验证来源、收件人或签发权。</p>
+    <label>最新清单 <input id="batchManifest" type="file" accept=".json"></label>
+    <label>全套文件 <input id="batchDocs" type="file" multiple accept=".docx"></label>
+    <button id="batchRunVerify" class="btn btn-secondary">开始核件</button>
+    <p id="batchVerified" role="status"></p>
+  </details>
+  <div class="change-footer">
+    <span id="batchStatus" role="status"></span>
+    <button id="batchClose" class="btn btn-secondary">关闭并清空</button>
+    <button id="batchFiles" class="btn btn-primary" disabled>打包 DOCX</button>
+  </div>
+</dialog>
+<script src="js/batch.js"></script>
+<script src="js/batch-panel.js"></script>
 <script src="js/app.js"></script>
 <script src="js/review-record.js"></script>
 <script src="js/review-card.js"></script>

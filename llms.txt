@@ -1,6 +1,6 @@
 # yizhi-chengwen
 
-> Single-page tool that turns a plain request into a compliant Chinese official document (公文) in about 10 seconds — AI drafts the text, and a purpose-built typesetting engine writes it into a .docx that follows GB/T 9704-2012, the national standard for government document formatting.
+> Offline Chinese document editing, review and DOCX publishing. Implements selected layout rules, not certification. Supports optional BYOK drafting.
 
 ## Canonical Quick Facts
 
@@ -9,8 +9,9 @@
 - **Document Types**: 22 total — 15 statutory types under 《党政机关公文处理工作条例》 + 7 high-frequency business document types, each with its own framework and prompt
 - **Formatting Standard**: `GB/T 9704-2012`: 红头, 发文字号, 二号小标宋标题, 三号仿宋正文, 29pt fixed line spacing, 上行文签发人版式, 版记三线, mirrored outer page numbers
 - **Compliance Self-Check**: 10 rule classes — heading-level jumps, missing closing formula, date format, AI-tone residue, Markdown leftovers, missing attachments, and more
-- **AI Drafting**: BYOK against any OpenAI-compatible endpoint (DeepSeek / Qwen / Kimi / Zhipu / OpenAI); streaming output, ~¥0.01 per document, enforces 【　】 placeholder discipline and never fabricates numbers
+- **AI Drafting**: BYOK against any OpenAI-compatible endpoint (DeepSeek / Qwen / Kimi / Zhipu / OpenAI); provider-defined costs, human verification required
 - **Extra**: Unit presets (save and re-apply organisation 红头 / 落款 / 抄送), local document library on `localStorage`, near-accurate A4 pagination preview with print and PDF export
+- **Batch**: local CSV/TSV merge into separate DOCX files; manifest-based reissues and SHA-256 reconciliation, not a signature.
 - **Architecture**: Pure frontend, no backend, no server cost, offline Ed25519 activation, no account required
 - **CI**: GitHub Actions workflow on the `main` branch; `pages` branch carries the deployed artifact
 
