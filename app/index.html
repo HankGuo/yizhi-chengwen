@@ -3,11 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>一纸成文 · 三步出标准公文</title>
-<meta name="description" content="选文种、填要素，AI 拟稿加国标排版，10 秒生成符合《党政机关公文格式》（GB/T 9704-2012）的标准公文 Word 文档。免安装，浏览器直接使用。">
+<title>一纸成文 · 拟稿、改稿与公文排版</title>
+<meta name="description" content="本地比对改稿，选择保留哪段内容，按 GB/T 9704-2012 相关规则排版并导出 Word 草稿。">
 <link rel="stylesheet" href="vendor/phosphor/style.css">
 <link rel="stylesheet" href="style.css">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%23B42318'/><text x='50' y='70' font-size='54' text-anchor='middle' fill='white' font-family='serif' font-weight='700'>文</text></svg>">
+<link rel="stylesheet" href="revisions.css">
 </head>
 <body>
 <header class="topbar">
@@ -85,13 +86,15 @@
 
     <div class="action-bar">
       <button id="aiBtn" class="btn btn-primary"><i class="ph ph-sparkle"></i> AI 拟稿</button>
+      <button id="revisionOpen" class="btn btn-secondary"><i class="ph ph-git-diff"></i> 比对改稿</button>
+      <button id="revisionUndo" class="btn btn-secondary" hidden>撤销上次合并</button>
       <button id="fwBtn" class="btn btn-secondary"><i class="ph ph-frame-corners"></i> 套用框架</button>
       <button id="sampleBtn" class="btn btn-secondary"><i class="ph ph-article"></i> 填入示例</button>
       <span class="spacer"></span>
       <button id="saveDocBtn" class="btn btn-secondary"><i class="ph ph-floppy-disk"></i> 存入文稿库</button>
       <button id="toStep3Btn" class="btn btn-primary"><i class="ph ph-file-arrow-down"></i> 生成文书</button>
     </div>
-    <p class="byok-note">AI 拟稿使用你自己的 API Key（<a href="#" id="byokLink">在 API 设置中配置</a>），请求由浏览器直发服务商，正文不经过任何中间服务器，一篇成本约 1 分钱。</p>
+    <p class="byok-note">AI 拟稿使用你自己的 API Key（<a href="#" id="byokLink">在 API 设置中配置</a>），所填要素会由浏览器直发配置的服务商，请勿提交敏感材料。「比对改稿」在本机完成。</p>
   </section>
 
   <!-- 步骤 3：成文 -->
@@ -139,7 +142,7 @@
 
   <footer class="site-footer">
     <p>本工具仅供写作参考与格式排版辅助，正式公文须经本单位核稿签发后使用；AI 生成内容请务必人工核实。</p>
-    <p>格式依据 GB/T 9704-2012《党政机关公文格式》 · 纯本地运行，正文不上传服务器 · 用户 API Key 仅存于本人浏览器</p>
+    <p>格式依据 GB/T 9704-2012《党政机关公文格式》 · 本地比对与排版 · 使用 AI 会将所填要素和凭据发送至配置的接口</p>
   </footer>
 </main>
 
@@ -299,6 +302,29 @@
 <script src="js/store.js"></script>
 <script src="js/ai.js"></script>
 <script src="js/license.js"></script>
+<dialog id="revisionDialog" class="modal" aria-labelledby="revisionTitle">
+  <header class="change-head">
+    <h2 id="revisionTitle">比对改稿</h2>
+    <p>未勾选的段落保留原稿。提示只按文字匹配，不核实事实。候选稿仅在本页暂存，取消即放弃。</p>
+  </header>
+  <div id="revisionInput" class="field">
+    <label for="revisionPaste">粘贴候选正文（请贴全文，不是节选）</label>
+    <textarea id="revisionPaste" rows="10" placeholder="粘贴同事的修订稿，或另一版完整正文。不会发送至模型。"></textarea>
+    <button id="revisionCompare" class="btn btn-primary">对照原稿</button>
+  </div>
+  <div id="revisionResults" hidden>
+    <div id="revisionChanges"></div>
+    <details id="revisionPreview"><summary>预览合并后的正文</summary><div id="revisionOutput"></div></details>
+  </div>
+  <footer class="change-footer">
+    <span id="revisionStatus" role="status"></span>
+    <button id="revisionCancel" class="btn btn-secondary">取消</button>
+    <button id="revisionReturn" class="btn btn-secondary" hidden>修改候选稿</button>
+    <button id="revisionApply" class="btn btn-primary" disabled>合并所选</button>
+  </footer>
+</dialog>
+<script src="js/revisions.js"></script>
+<script src="js/revision-panel.js"></script>
 <script src="js/app.js"></script>
 <script src="js/review-record.js"></script>
 <script src="js/review-card.js"></script>

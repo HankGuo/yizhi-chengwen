@@ -14,6 +14,15 @@ window.App = (function () {
     aiCtrl: null,
   };
 
+  const revisions = window.RevisionPanel({
+    read: () => ({ body: $('#bodyText').value, source: state.form }),
+    write(value) {
+      state.body = $('#bodyText').value = value;
+      updateCount();
+      try { persist(); } catch { toast('本地存储空间不足，请备份当前正文。', true); }
+    },
+  });
+
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   function toast(msg, isErr) {
@@ -86,6 +95,7 @@ window.App = (function () {
     if (!wz) return;
     if (!window.License.canUse(wz)) { openLicense(); toast(`「${wz.name}」属于专业版文种，激活后即可使用`, true); return; }
     if (!state.wz || state.wz.id !== id) {
+      revisions.reset();
       state.wz = wz; state.form = {}; state.body = ''; state.docId = null;
       state.opts.redHeader = wz.cat === '法定公文';
       state.opts.attachment = ''; // 新文种不沿用上一份文稿的附件
@@ -140,6 +150,7 @@ window.App = (function () {
     collectForm();
     const cfg = window.AI.getConfig();
     if (!cfg.key) { openSettings(); toast('请先在「API 设置」中配置你的 API Key', true); return; }
+    if (state.aiCtrl) return;
     const btn = $('#aiBtn'), status = $('#aiStatus');
     btn.disabled = true;
     btn.innerHTML = '<span class="spin"></span> 正在拟稿…';
@@ -148,19 +159,24 @@ window.App = (function () {
     $('#aiStopBtn').classList.remove('hidden');
     state.aiCtrl = new AbortController();
     const ta = $('#bodyText');
-    ta.value = '';
-    let lastLen = 0;
+    const original = ta.value;
+    const source = state.form;
+    const request = JSON.stringify(source);
+    let candidate = '';
     try {
-      for await (const partial of window.AI.draftStream({ wz: state.wz, form: state.form, signal: state.aiCtrl.signal })) {
-        ta.value = partial;
-        if (ta.value.length - lastLen > 60) { ta.scrollTop = ta.scrollHeight; lastLen = ta.value.length; }
-        status.textContent = `正在生成…已输出 ${partial.length} 字`;
+      for await (const partial of window.AI.draftStream({ wz: state.wz, form: source, signal: state.aiCtrl.signal })) {
+        candidate = partial;
+        status.textContent = '正在生成候选稿…已输出 ' + partial.length + ' 字，原稿未改动。';
       }
-      state.body = ta.value;
-      updateCount();
-      persist();
+      if (state.aiCtrl.signal.aborted) return;
+      if (state.step !== 2 || source !== state.form || request !== JSON.stringify(source) ||
+          original !== ta.value || document.querySelector('dialog[open], .modal-mask:not(.hidden)')) {
+        throw Error('编辑状态已变化，未采用本次生成。请检查当前文稿。');
+      }
+      if (!candidate.trim()) throw Error('没有可采用的正文。');
+      revisions.start(candidate);
       status.className = 'ai-status is-ok';
-      status.textContent = '拟稿完成，已按文种规范生成。请人工核实【　】占位与事实表述。';
+      status.textContent = '候选稿已生成，请人工核对。';
     } catch (e) {
       if (e.name === 'AbortError') {
         status.textContent = '已停止。';
@@ -180,6 +196,7 @@ window.App = (function () {
   function stopAI() { state.aiCtrl?.abort(); }
 
   function useFramework() {
+    revisions.reset();
     collectForm();
     const lines = state.wz.framework.map(line => line.replace(/\{(\w+)\}/g, (_, k) => state.form[k] || `{${k}}`));
     $('#bodyText').value = lines.map(l => l.replace(/^(h1|h2|h3|p|center)\|/, '')).join('\n');
@@ -189,6 +206,7 @@ window.App = (function () {
   }
 
   function useSample() {
+    revisions.reset();
     collectForm();
     const s = window.SAMPLES[state.wz.id] || { form: window.SAMPLES._generic.form, body: null };
     Object.entries(s.form || {}).forEach(([k, v]) => { if (!state.form[k]) state.form[k] = v; });
@@ -499,6 +517,7 @@ window.App = (function () {
         if (!d) return;
         const wz = window.WENZHONG.find(w => w.id === d.wzId);
         if (!wz) { toast('该文稿的文种不可用', true); return; }
+        revisions.reset();
         state.wz = wz; state.form = d.form || {}; state.body = d.body || '';
         state.opts = { ...state.opts, attachment: '', ...(d.opts || {}) };
         state.docId = d.id;
@@ -522,6 +541,7 @@ window.App = (function () {
       if (d.wzId) {
         const wz = window.WENZHONG.find(w => w.id === d.wzId);
         if (wz && window.License.canUse(wz)) {
+          revisions.reset();
           state.wz = wz; state.form = d.form || {}; state.body = d.body || '';
           $('#wzTitle').textContent = wz.name + `（${wz.cat}）`;
           $('#wzDesc').textContent = wz.desc;
@@ -552,7 +572,7 @@ window.App = (function () {
     $('#dlBtn').addEventListener('click', download);
     $('#printBtn').addEventListener('click', () => window.print());
     $('#byokLink').addEventListener('click', (e) => { e.preventDefault(); openSettings(); });
-    $('#bodyText').addEventListener('input', () => { updateCount(); });
+    $('#bodyText').addEventListener('input', () => { revisions.reset(); updateCount(); });
     $('#bodyText').addEventListener('blur', () => { state.body = $('#bodyText').value; persist(); });
 
     $('#btnSettings').addEventListener('click', openSettings);

@@ -1,23 +1,23 @@
 # 一纸成文（YiZhi ChengWen）
 
-> **选文种 · 填要素 · 交材料。** AI 拟稿 + GB/T 9704-2012 国标排版，10 秒生成可直接使用的标准公文 Word 文档。
-> 纯前端 · 免安装 · 零服务器成本 · 买断制商业产品。
+> **写稿、逐段审改，再交付 Word。** 可纯本地工作，也可接入自行选择的 AI 服务。
+> 无后端 · 免安装 · 买断制商业产品。AI 请求由所选服务商计费。
 
 **线上地址：https://hankguo.github.io/yizhi-chengwen/** （GitHub Pages，main 为源码、pages 分支为部署产物）
 
 ### English Summary
 
-**一纸成文 (YiZhi ChengWen)** is a **single-page tool that turns a plain request into a compliant Chinese
-official document (公文) in about 10 seconds** — AI drafts the text, and a purpose-built typesetting engine
-writes it into a `.docx` that follows **`GB/T 9704-2012`**, the national standard for government document
-formatting.
+**YiZhi ChengWen** helps teams review and typeset Chinese administrative drafts.
+Paste a colleague’s revision or generate a proposal using your own provider.
+Compare paragraphs on-device, keep the original by default, then export the chosen text as DOCX.
+The template implements selected GB/T 9704-2012 layout rules, not certification.
 
 - **22 document types** — 15 statutory types under 《党政机关公文处理工作条例》 + 7 common business documents
-- **Standard-compliant typesetting** — 红头 / 发文字号 / 二号小标宋标题 / 三号仿宋正文 / 29pt fixed line
+- **Typesetting controls** — 红头 / 发文字号 / 二号小标宋标题 / 三号仿宋正文 / 29pt fixed line
   spacing / 签发人版式 / 版记三线 / mirrored outer page numbers
 - **10-rule self-check** — heading-level jumps, missing closing formula, date format, AI-tone residue, Markdown
   leftovers, missing attachments, and more
-- **BYOK** — any OpenAI-compatible endpoint (DeepSeek / Qwen / Kimi / Zhipu / OpenAI); ~¥0.01 per document
+- **BYOK** — any OpenAI-compatible endpoint (DeepSeek / Qwen / Kimi / Zhipu / OpenAI); provider pricing applies
 - **Zero backend** — pure frontend, no account, no server cost; offline Ed25519 activation
 
 > Keywords: `GB/T 9704-2012` · `Chinese official document generator` · `公文 红头 排版` · `GB standard document formatting`
@@ -32,12 +32,22 @@ formatting.
 
 ![选择文种](docs/screenshots/01-选择文种.png)
 
+## 试用：只接受地点变动，不要改掉金额和规定
+
+在本分支运行本地版，选择免费文种「通知」。在正文中依次写三行：`地点在图书馆。`、`材料费20元。`、`未登记人员不得入场。`。
+点击「比对改稿」，粘贴完整的第二版，分别改成报告厅、200元、可以入场。只勾第一处，预览后合并。导出的 DOCX 会保留 20 元和原来的限制。也可以撤销刚刚的合并。
+
+- **候选稿不覆盖原稿。** AI 流输出不再直接写入正文。请求失败、停止、取消或响应到达时编辑状态发生变化，都不会自动顶掉原稿。比对无需密钥，也可单独用于同事给回的文字。
+- **边界。** 一行一段，按最长公共子序列对齐；没有公共行且行数不同的连续改动会成组显示。并排突出首尾公共部分之间的变动，不判定语义；相同段落换位可能表现为删加。提示只覆盖部分数字、单位、否定词和占位符。每版最多 8 万 UTF-16 单元、2,000 行，矩阵最多 100 万格（2 MB 表体）；超出请分段处理。不会解析外部 DOCX 或写入 Word 修订标记。
+- **数据。** 候选稿在弹窗中暂存；原稿与合并后的正文沿用浏览器本地草稿机制。撤销仅限当前页面最近一次合并，继续输入、切换文稿或刷新后不可用。共用电脑请留意浏览器本地数据。使用 AI 时所填要素送到配置的接口，不要提交涉密内容。
+- **为什么这样设计。** [CHI 2026 研究](https://arxiv.org/abs/2603.10374)讨论写作者对建议的判断，[OpenMarkdown 用户与作者的讨论](https://www.producthunt.com/products/openmarkdown)涉及过期写入，[docx-diff](https://github.com/docx-diff/docx-diff)演示可选变更。这里使用独立的正文比较实现，不声称论文验证了本产品。
+
 ## 产品能力
 
 | 能力 | 说明 |
 |---|---|
 | 22 种文种 | 15 种法定公文（依据《党政机关公文处理工作条例》）+ 7 种高频事务文书，每种带标准框架与专属提示词 |
-| AI 拟稿（BYOK） | 接任意 OpenAI 兼容接口（DeepSeek/通义/Kimi/智谱/OpenAI），流式输出，一篇材料成本约 1 分钱；强制【　】占位纪律，不编造数字 |
+| AI 拟稿（BYOK） | 接任意 OpenAI 兼容接口（DeepSeek/通义/Kimi/智谱/OpenAI），流式输出，费用依服务商而定；强制【　】占位纪律，不编造数字 |
 | 国标排版引擎 | 红头、发文字号、二号小标宋标题、三号仿宋正文、29 磅固定行距、上行文签发人版式、单双页码外侧、版记三线，全部按 GB/T 9704-2012 写入 docx |
 | 附件说明 | 在「成文」中每行填写一个名称；忽略空行、保留手写编号，预览、文稿库及 Word 导出一致。仅写入说明，不嵌入附件文件。 |
 | 格式自查 | 层级跳级、规范结束语缺失、日期格式、AI 腔、Markdown 残留、附件遗漏等 10 类规则自动检查 |
@@ -80,6 +90,7 @@ python3 -m pip install playwright
 python3 -m playwright install chromium
 python3 tests/attachments_e2e.py
 python3 tests/review_card_e2e.py
+python3 tests/revisions_e2e.py
 ```
 
 有本地 Chromium 时可跳过下载，设置 `CHROME_PATH` 为可执行文件路径。测试从本地页面填写免费文种，下载 DOCX 并解析段落、重开文稿、核对不同文稿间附件隔离；不调用 AI。正式使用前仍应在目标 WPS / Word 版本核对字体与分页。
