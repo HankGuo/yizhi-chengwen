@@ -4,6 +4,7 @@
 set -e
 cd "$(dirname "$0")/.."
 echo "== 引擎与功能测试 =="
+node --test tests/review-record.test.cjs
 node tests/engine.test.mjs
 echo
 echo "== 全部通过 =="

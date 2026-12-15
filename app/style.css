@@ -310,6 +310,14 @@ button { font-family: inherit; }
   width: 100%; max-width: 460px; padding: 20px 22px;
 }
 .modal-wide { max-width: 620px; }
+.review-dialog { width: min(100% - 24px, 620px); max-height: calc(100dvh - 32px); overflow: auto; margin: auto; color: var(--ink); }
+.review-dialog::backdrop { background: #11182780; }
+.review-hash { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.review-checks { padding: 8px 12px; margin: 0 0 12px; border: 1px solid var(--border); border-radius: 8px; }
+.review-checks legend { font-size: 12px; padding: 0 4px; color: var(--ink-2); }
+.review-checks label { display: block; font-size: 13px; line-height: 1.8; }
+.review-checks input { margin-right: 4px; }
+
 .modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
 .modal-head h2 { font-size: 17px; }
 .icon-btn {

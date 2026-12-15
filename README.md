@@ -43,8 +43,19 @@ formatting.
 | 格式自查 | 层级跳级、规范结束语缺失、日期格式、AI 腔、Markdown 残留、附件遗漏等 10 类规则自动检查 |
 | 单位预设 | 保存单位红头/落款/抄送，写文一键套用 |
 | 文稿库 | 本地保存历史文稿（localStorage），随时回填修改 |
+| DOCX 验版卡 | 在实际 Word / WPS 打印布局人工核对后，生成带文件 SHA-256 的本地验版记录。不是自动校验，不包含文稿内容。 |
 | 近似分页预览 | 按 22 行/页模拟 A4 分页 + 页数估算 + 缩放 + 打印/导出 PDF |
 | 离线激活 | Ed25519 签名激活码，买断制，无账号无服务器 |
+
+## 按 Word / WPS 交付时怎么验版
+
+1. 下载 DOCX。在接收方实际使用的 Word 或 WPS 版本打开打印布局，核对字体与中文标点、段落和分页、红头与页码、附件说明和落款。
+2. 回到「成文 → DOCX 验版卡」，选择检查过的同一份文件，填写实际应用和版本。确认无误或相关版式项不适用后勾选，发现偏差则选择待修订。
+3. 下载记录，与该版本 DOCX 配对。换文件或用另一版本的 Word / WPS 核对时应生成另一张卡。校对记录仅是人工自报，不是数字签名、单位审批或合规证明。
+
+只在本机读文件并计算 SHA-256（浏览器需支持 Web Crypto，使用 HTTPS、localhost 或本地文件）。记录不含文件名和正文。可在接收端用操作系统提供的 SHA-256 工具重算并对比摘要；摘要不同则不是同一个文件。
+
+外部需求线索：[Pandoc 用户的中日韩标点导出问题（2024-05-29）](https://github.com/jgm/pandoc/issues/9817)、[Word 用户报告的 WPS / Word Online 排版差异（2026 年，2026-12-15 查阅）](https://www.reddit.com/r/MicrosoftWord/comments/1s7nwkl/docx_formatting_breaks_outside_ms_word_desktop_is/)。这些是相邻场景的用户反馈，并非本项目兼容性验证。
 
 ## 本地运行
 
@@ -59,7 +70,7 @@ cd app && python3 -m http.server 8080
 
 ```bash
 bash tests/run.sh
-# Parser / Checker / License / 22 文种 DOCX XML / 附件 / 分页预览
+# 验版卡单元测试 + Parser / Checker / License / 22 文种 DOCX XML / 附件 / 分页预览集成测试
 ```
 
 浏览器验收（仅测试需要 Python 3.10+ 和 Playwright；建议在虚拟环境运行）：
@@ -68,6 +79,7 @@ bash tests/run.sh
 python3 -m pip install playwright
 python3 -m playwright install chromium
 python3 tests/attachments_e2e.py
+python3 tests/review_card_e2e.py
 ```
 
 有本地 Chromium 时可跳过下载，设置 `CHROME_PATH` 为可执行文件路径。测试从本地页面填写免费文种，下载 DOCX 并解析段落、重开文稿、核对不同文稿间附件隔离；不调用 AI。正式使用前仍应在目标 WPS / Word 版本核对字体与分页。

@@ -32,7 +32,7 @@ class Attachments(unittest.TestCase):
             page.fill("#f_title", "关于开展培训的通知")
             page.fill("#bodyText", "一、培训安排\n（一）报到\n1.核对信息。\n详见附件：\n特此通知。")
             page.click("#toStep3Btn")
-            field = page.get_by_label("附件说明")
+            field = page.get_by_label("附件说明", exact=True)
             field.fill("  \n　")
             self.assertIn("附件说明", page.inner_text("#checkList"))
             names = ["1. 报名表 A&B", "2. 培训<日程>", "3. 交通安排"]

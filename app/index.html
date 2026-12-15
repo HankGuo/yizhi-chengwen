@@ -129,6 +129,7 @@
         </div>
         <div class="action-bar">
           <button id="dlBtn" class="btn btn-primary btn-lg"><i class="ph ph-download-simple"></i> 下载 .docx</button>
+          <button id="reviewOpen" class="btn btn-secondary"><i class="ph ph-list-checks"></i> DOCX 验版卡</button>
           <span class="spacer"></span>
           <div id="dlGate" class="hidden"></div>
         </div>
@@ -238,6 +239,54 @@
   </div>
 </div>
 
+<dialog id="reviewDialog" class="modal modal-wide review-dialog" aria-labelledby="reviewTitle">
+  <div class="modal-head">
+    <h2 id="reviewTitle">DOCX 验版卡（人工）</h2>
+    <form method="dialog"><button class="icon-btn" aria-label="关闭验版卡"><i class="ph ph-x"></i></button></form>
+  </div>
+  <p class="modal-sub">先下载 DOCX，在目标应用打开打印布局，再选择同一份文件登记结果。修改文件后，请重新选择、核对并生成验版卡。</p>
+  <form id="reviewForm">
+    <div class="field">
+      <label for="reviewFile">选取已验版的 DOCX（最多 30 MB）</label>
+      <input id="reviewFile" type="file" accept=".docx" required>
+      <p id="reviewFileStatus" class="field-help review-hash" role="status">在浏览器本地计算 SHA-256，不上传文件。</p>
+    </div>
+    <div class="field">
+      <label for="reviewTarget">核对应用</label>
+      <select id="reviewTarget" required>
+        <option value="">请选择</option>
+        <option>Microsoft Word</option>
+        <option>WPS Writer</option>
+        <option>LibreOffice Writer</option>
+        <option>其他排版应用</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="reviewVersion">应用版本及平台</label>
+      <input id="reviewVersion" maxlength="64" placeholder="例如：WPS 个人版 12.x / Windows 11" required>
+    </div>
+    <fieldset class="review-checks">
+      <legend>在目标应用中人工检查（不适用项经确认后可勾选）</legend>
+      <label><input type="checkbox" value="字体与中文标点"> 字体与中文标点未被替换</label>
+      <label><input type="checkbox" value="分页、段落、页边距"> 分页、段落、页边距符合预期</label>
+      <label><input type="checkbox" value="红头、页码、版记"> 红头、页码、版记显示正确或不适用</label>
+      <label><input type="checkbox" value="附件说明、落款、抄送"> 附件说明、落款、抄送显示正确或不适用</label>
+    </fieldset>
+    <div class="field">
+      <label for="reviewOutcome">人工结果</label>
+      <select id="reviewOutcome" required>
+        <option value="">请选择</option>
+        <option value="pass">已核对，版式可交付</option>
+        <option value="revise">发现偏差，待修订或复核</option>
+      </select>
+    </div>
+    <p id="reviewStatus" class="field-help" role="status">验版卡不含文件名、正文或附件名，不等同自动校验、公文审批或数字签名。</p>
+    <div class="modal-actions">
+      <button id="reviewDownload" class="btn btn-primary" type="submit" disabled>下载验版卡 .txt</button>
+    </div>
+  </form>
+</dialog>
+
 <div id="toastWrap" class="toast-wrap"></div>
 
 <script src="vendor/docx.iife.js"></script>
@@ -251,5 +300,7 @@
 <script src="js/ai.js"></script>
 <script src="js/license.js"></script>
 <script src="js/app.js"></script>
+<script src="js/review-record.js"></script>
+<script src="js/review-card.js"></script>
 </body>
 </html>
