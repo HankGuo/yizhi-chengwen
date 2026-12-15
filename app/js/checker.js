@@ -58,7 +58,7 @@ window.Checker = (function () {
       issues.push({ level: 'warn', msg: '请示应“一文一事”，正文似含多个请求事项，建议拆分', quote: '' });
     }
     // 7. 正文提及附件但未填附件说明（warn）
-    if (/附[件表][：:]/.test(bodyText) && !(form.attachment || opts.attachment)) {
+    if (/附[件表][：:]/.test(bodyText) && !String(form.attachment || opts.attachment || '').trim()) {
       issues.push({ level: 'warn', msg: '正文提到附件，但未在右侧填写“附件说明”', quote: '' });
     }
     // 8. AI 腔（warn）

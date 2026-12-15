@@ -27,6 +27,12 @@ window.FormatEngine = (function () {
     ascii: 'Times New Roman',
   };
 
+  // 预览与 DOCX 用同一组附件行，保留用户输入的编号。
+  function attachmentLines(form, opts) {
+    return String(form.attachment || opts.attachment || '')
+      .split(/\r\n?|\n/).map(line => line.trim()).filter(Boolean);
+  }
+
   const fontOf = (eastAsia, bold) => ({
     ascii: F.ascii, hAnsi: F.ascii, eastAsia,
     ...(bold ? {} : {}),
@@ -142,15 +148,12 @@ window.FormatEngine = (function () {
     }
 
     // ---- 附件说明（正文下空一行，左空二字） ----
-    const attachment = form.attachment || opts.attachment;
-    if (attachment) {
-      String(attachment).split(/\n/).filter(Boolean).forEach((att, i) => {
-        children.push(para(
-          run(i === 0 ? `附件：${att}` : `${att}`, F.fs, SZ.san),
-          { before: i === 0 ? LINE : 0, indent: { left: INDENT2 } }
-        ));
-      });
-    }
+    attachmentLines(form, opts).forEach((att, i) => {
+      children.push(para(
+        run(i === 0 ? `附件：${att}` : `${att}`, F.fs, SZ.san),
+        { before: i === 0 ? LINE : 0, indent: { left: INDENT2 } }
+      ));
+    });
 
     // ---- 落款：署名 + 成文日期（署名在日期上方，日期右空四字） ----
     const sign = form.sign || (opts.redHeader ? form.org : '');
@@ -273,12 +276,9 @@ window.FormatEngine = (function () {
       if (b.type === 'center') addRow(`<div style="text-align:center;font-size:16pt;font-family:${fsFont};line-height:1.8">${hl}</div>`, lines);
       else addRow(`<div style="font-size:16pt;text-indent:2em;font-family:${fontMap[b.type] || fsFont};line-height:1.8">${hl}</div>`, lines);
     }
-    const attachment = form.attachment || opts.attachment;
-    if (attachment) {
-      String(attachment).split(/\n/).filter(Boolean).forEach((att, i) => {
-        addRow(`${i === 0 ? `<div style="height:1em"></div>` : ''}<div style="font-size:16pt;padding-left:2em;font-family:${fsFont};line-height:1.8">${i === 0 ? '附件：' + esc(att) : esc(att)}</div>`, (i === 0 ? 1 : 0) + 1);
-      });
-    }
+    attachmentLines(form, opts).forEach((att, i) => {
+      addRow(`${i === 0 ? `<div style="height:1em"></div>` : ''}<div style="font-size:16pt;padding-left:2em;font-family:${fsFont};line-height:1.8">${i === 0 ? '附件：' + esc(att) : esc(att)}</div>`, (i === 0 ? 1 : 0) + 1);
+    });
     const sign = form.sign || (opts.redHeader ? form.org : '');
     if (sign || form.date) {
       addRow(`<div style="height:2.4em"></div>`, 2.6);

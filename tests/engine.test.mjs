@@ -41,6 +41,16 @@ ok(window.Checker.run(mkCfg('一、总体要求\n**加粗**')).some(i => i.level
 ok(window.Checker.run(mkCfg('一、总体要求\n首先，要提高认识。总之，要落实。')).some(i => i.msg.includes('AI 腔')), 'AI 腔被检出');
 ok(window.Checker.run(mkCfg('一、总体要求\n一是a。二是b。', { date: '2026-09-12' })).some(i => i.msg.includes('成文日期')), '日期格式被检出');
 
+const blanks = mkCfg('附件：');
+blanks.opts.attachment = '  \r\n　';
+ok(window.Checker.run(blanks).some(i => i.msg.includes('附件说明')), '纯空白不能消除附件提示');
+const attachmentCfg = mkCfg('附件：');
+attachmentCfg.opts.attachment = '  清单 A&B \r\n　\r\n培训<日程>\r名册';
+const attachmentHtml = window.FormatEngine.previewHtml(attachmentCfg);
+ok(!window.Checker.run(attachmentCfg).some(i => i.msg.includes('附件说明')), '附件说明消除遗漏提示');
+ok(attachmentHtml.includes('附件：清单 A&amp;B') && attachmentHtml.includes('培训&lt;日程&gt;</div>') &&
+  attachmentHtml.includes('>名册</div>'), '多行说明统一换行、跳过空白并转义');
+
 // ---------- 3. License ----------
 console.log('\n[License]');
 const SAMPLE_LICENSE = 'YIZHI1.eyJwcm9kIjoieWl6aGkiLCJ0eXBlIjoicHJvIiwibmFtZSI6IumXsumxvOiuouWNlS1TQU1QTEUtMjAyNjA5MTIiLCJpYXQiOiIyMDI2LTA5LTExIn0.TI4RArY830TO45CH6Tv5P8MvukzIJ2BkBixv5fMupQIwNu_na_aPXPXfGf5-izK0rDsQvoJprQjKXCAksi-DBA';
@@ -89,7 +99,7 @@ checks = {
   'line': 'w:line="580"' in xml and 'w:lineRule="exact"' in xml,
   'indent': 'w:firstLine="640"' in xml,
   'pagenum': 'evenAndOddHeaders' in settings and 'PAGE' in fxml,
-  'hierarchy': True,
+  'attachment': xml.count('附件：任务分解表') == 1,
 }
 bad = [k for k, v in checks.items() if not v]
 print('OK' if not bad else 'BAD:' + ','.join(bad))

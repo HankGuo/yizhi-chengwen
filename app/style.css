@@ -242,7 +242,9 @@ button { font-family: inherit; }
 }
 .opt + .opt { border-top: 1px dashed var(--border); }
 .opt > span:first-child { flex-shrink: 0; }
-.opt input[type="text"], .opt select {
+.opt-multiline { flex-direction: column; align-items: stretch; }
+.opt textarea { resize: vertical; line-height: 1.6; }
+.opt input[type="text"], .opt select, .opt textarea {
   border: 1px solid var(--border); border-radius: 8px; padding: 5px 8px;
   font-size: 12px; width: 100%; font-family: inherit; background: var(--surface); color: var(--ink);
 }

@@ -39,6 +39,7 @@ formatting.
 | 22 种文种 | 15 种法定公文（依据《党政机关公文处理工作条例》）+ 7 种高频事务文书，每种带标准框架与专属提示词 |
 | AI 拟稿（BYOK） | 接任意 OpenAI 兼容接口（DeepSeek/通义/Kimi/智谱/OpenAI），流式输出，一篇材料成本约 1 分钱；强制【　】占位纪律，不编造数字 |
 | 国标排版引擎 | 红头、发文字号、二号小标宋标题、三号仿宋正文、29 磅固定行距、上行文签发人版式、单双页码外侧、版记三线，全部按 GB/T 9704-2012 写入 docx |
+| 附件说明 | 在「成文」中每行填写一个名称；忽略空行、保留手写编号，预览、文稿库及 Word 导出一致。仅写入说明，不嵌入附件文件。 |
 | 格式自查 | 层级跳级、规范结束语缺失、日期格式、AI 腔、Markdown 残留、附件遗漏等 10 类规则自动检查 |
 | 单位预设 | 保存单位红头/落款/抄送，写文一键套用 |
 | 文稿库 | 本地保存历史文稿（localStorage），随时回填修改 |
@@ -58,8 +59,18 @@ cd app && python3 -m http.server 8080
 
 ```bash
 bash tests/run.sh
-# 37 项断言：Parser / Checker / License 验签与防篡改 / 22 文种 docx 国标 XML 断言 / 分页预览
+# Parser / Checker / License / 22 文种 DOCX XML / 附件 / 分页预览
 ```
+
+浏览器验收（仅测试需要 Python 3.10+ 和 Playwright；建议在虚拟环境运行）：
+
+```bash
+python3 -m pip install playwright
+python3 -m playwright install chromium
+python3 tests/attachments_e2e.py
+```
+
+有本地 Chromium 时可跳过下载，设置 `CHROME_PATH` 为可执行文件路径。测试从本地页面填写免费文种，下载 DOCX 并解析段落、重开文稿、核对不同文稿间附件隔离；不调用 AI。正式使用前仍应在目标 WPS / Word 版本核对字体与分页。
 
 ## 目录结构
 

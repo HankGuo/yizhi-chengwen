@@ -88,6 +88,7 @@ window.App = (function () {
     if (!state.wz || state.wz.id !== id) {
       state.wz = wz; state.form = {}; state.body = ''; state.docId = null;
       state.opts.redHeader = wz.cat === '法定公文';
+      state.opts.attachment = ''; // 新文种不沿用上一份文稿的附件
       $('#bodyText').value = '';
     } else {
       state.wz = wz;
@@ -231,7 +232,7 @@ window.App = (function () {
     { key: 'jimi', label: '密级', type: 'select', options: ['', '秘密', '机密', '绝密'] },
     { key: 'jjcd', label: '紧急程度', type: 'select', options: ['', '特急', '加急'] },
     { key: 'cc', label: '抄送', type: 'text', ph: '如：市委办公室、市人大常委会办公室' },
-    { key: 'attachment', label: '附件说明', type: 'text', ph: '每行一个附件名' },
+    { key: 'attachment', label: '附件说明', type: 'textarea', ph: '每行一个附件名，空行忽略' },
   ];
 
   function renderOptions() {
@@ -240,6 +241,10 @@ window.App = (function () {
       if (o.type === 'bool') {
         return `<div class="opt"><span>${o.label}</span><div class="switch ${v ? 'on' : ''}" data-opt="${o.key}" role="switch" aria-checked="${!!v}" tabindex="0"></div></div>`;
       }
+      if (o.type === 'textarea') {
+        return '<label class="opt opt-multiline"><span>' + esc(o.label) + '</span>' +
+          '<textarea data-opt="' + o.key + '" rows="3" placeholder="' + esc(o.ph) + '"></textarea></label>';
+      }
       if (o.type === 'select') {
         return `<div class="opt"><span>${o.label}</span><select data-opt="${o.key}">${o.options.map(x => `<option value="${esc(x)}" ${x === v ? 'selected' : ''}>${x || '无'}</option>`).join('')}</select></div>`;
       }
@@ -247,7 +252,14 @@ window.App = (function () {
     }).join('') + `<p class="engine-note">排版引擎按 GB/T 9704-2012 输出：页边距 37/35/28/26mm、二号小标宋标题、三号仿宋正文、固定行距、上行文签发人版式、单双页码外侧、版记三线。</p>`;
     $$('#options [data-opt]').forEach(el => {
       const key = el.dataset.opt;
-      if (el.classList.contains('switch')) {
+      if (el.tagName === 'TEXTAREA') {
+        el.value = state.opts[key] || '';
+        el.addEventListener('input', () => {
+          state.opts[key] = el.value;
+          persist();
+          renderPreview();
+        });
+      } else if (el.classList.contains('switch')) {
         const toggle = () => { state.opts[key] = !state.opts[key]; el.classList.toggle('on', state.opts[key]); renderPreview(); persist(); };
         el.addEventListener('click', toggle);
         el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
@@ -488,7 +500,7 @@ window.App = (function () {
         const wz = window.WENZHONG.find(w => w.id === d.wzId);
         if (!wz) { toast('该文稿的文种不可用', true); return; }
         state.wz = wz; state.form = d.form || {}; state.body = d.body || '';
-        state.opts = { ...state.opts, ...(d.opts || {}) };
+        state.opts = { ...state.opts, attachment: '', ...(d.opts || {}) };
         state.docId = d.id;
         $('#wzTitle').textContent = wz.name + `（${wz.cat}）`;
         $('#wzDesc').textContent = wz.desc;
