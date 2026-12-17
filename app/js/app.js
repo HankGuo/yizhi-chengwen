@@ -14,11 +14,44 @@ window.App = (function () {
     aiCtrl: null,
   };
 
+  function readCurrentDraft() {
+    return {
+      wz: state.wz,
+      form: { ...state.form },
+      opts: { ...state.opts },
+      body: $('#bodyText').value,
+    };
+  }
+
+  function applyDraftFromLock(nextDraft) {
+    if (!state.wz || !nextDraft) return;
+    if (nextDraft.form) state.form = { ...state.form, ...nextDraft.form };
+    if (nextDraft.opts) state.opts = { ...state.opts, ...nextDraft.opts };
+    if (typeof nextDraft.body === 'string') {
+      revisions.reset();
+      state.body = nextDraft.body;
+      $('#bodyText').value = nextDraft.body;
+    }
+    renderForm();
+    updateCount();
+    try { persist(); } catch { /* 忽略配额限制 */ }
+    if (state.step === 3) {
+      renderOptions();
+      renderPreview();
+    }
+  }
+
+  const fieldLocks = window.FieldLockPanel({
+    read: readCurrentDraft,
+    applyDraft: applyDraftFromLock,
+    toast,
+  });
+
   window.BatchPanel({
     allowed: () => window.License.canUse(state.wz),
-    read: () => ({
-      wz: state.wz, form: { ...state.form }, opts: { ...state.opts }, body: $('#bodyText').value,
-    }),
+    read: readCurrentDraft,
+    checkBatch: (templateDraft, letters) => fieldLocks.checkBatch(templateDraft, letters),
+    guardBatch: (templateDraft, letters, onProceed) => fieldLocks.guardBatch(templateDraft, letters, onProceed),
   });
 
   const revisions = window.RevisionPanel({
@@ -26,7 +59,21 @@ window.App = (function () {
     write(value) {
       state.body = $('#bodyText').value = value;
       updateCount();
+      fieldLocks.refresh();
       try { persist(); } catch { toast('本地存储空间不足，请备份当前正文。', true); }
+    },
+    checkLock(proposedBody) {
+      if (!fieldLocks.isActive()) return null;
+      return fieldLocks.evaluate({ ...readCurrentDraft(), body: proposedBody });
+    },
+    guardApply(proposedBody, onProceed) {
+      fieldLocks.guardAction({
+        source: '比对改稿合并审查',
+        candidate: { ...readCurrentDraft(), body: proposedBody },
+        allowRevert: false,
+        labelProceed: '确认放行并合并所选',
+        onProceed,
+      });
     },
   });
 
@@ -103,6 +150,7 @@ window.App = (function () {
     if (!window.License.canUse(wz)) { openLicense(); toast(`「${wz.name}」属于专业版文种，激活后即可使用`, true); return; }
     if (!state.wz || state.wz.id !== id) {
       revisions.reset();
+      fieldLocks.reset();
       state.wz = wz; state.form = {}; state.body = ''; state.docId = null;
       state.opts.redHeader = wz.cat === '法定公文';
       state.opts.attachment = ''; // 新文种不沿用上一份文稿的附件
@@ -128,7 +176,7 @@ window.App = (function () {
       </div>`).join('');
     state.wz.fields.forEach(f => {
       const el = $('#f_' + f.key);
-      el.addEventListener('input', () => { state.form[f.key] = el.value; persist(); });
+      el.addEventListener('input', () => { state.form[f.key] = el.value; persist(); fieldLocks.refresh(); });
     });
   }
 
@@ -144,6 +192,7 @@ window.App = (function () {
       if (!p) return;
       window.Store.applyPreset(p, state.form, state.opts);
       renderForm();
+      fieldLocks.refresh();
       toast(`已套用预设「${p.name}」`);
     }));
   }
@@ -204,6 +253,7 @@ window.App = (function () {
 
   function useFramework() {
     revisions.reset();
+    fieldLocks.reset();
     collectForm();
     const lines = state.wz.framework.map(line => line.replace(/\{(\w+)\}/g, (_, k) => state.form[k] || `{${k}}`));
     $('#bodyText').value = lines.map(l => l.replace(/^(h1|h2|h3|p|center)\|/, '')).join('\n');
@@ -214,6 +264,7 @@ window.App = (function () {
 
   function useSample() {
     revisions.reset();
+    fieldLocks.reset();
     collectForm();
     const s = window.SAMPLES[state.wz.id] || { form: window.SAMPLES._generic.form, body: null };
     Object.entries(s.form || {}).forEach(([k, v]) => { if (!state.form[k]) state.form[k] = v; });
@@ -312,6 +363,7 @@ window.App = (function () {
     applyZoom();
     renderChecks(cfg);
     renderGate();
+    fieldLocks.refresh();
   }
 
   function renderChecks(cfg) {
@@ -338,7 +390,7 @@ window.App = (function () {
     if (gated) $('#gateBtn').addEventListener('click', openLicense);
   }
 
-  async function download() {
+  async function executeDownload() {
     if (!window.License.canUse(state.wz)) { openLicense(); return; }
     const btn = $('#dlBtn');
     btn.disabled = true;
@@ -359,6 +411,18 @@ window.App = (function () {
       btn.disabled = false;
       btn.innerHTML = '<i class="ph ph-download-simple"></i> 下载 .docx';
     }
+  }
+
+  function download() {
+    if (!window.License.canUse(state.wz)) { openLicense(); return; }
+    collectForm();
+    state.body = $('#bodyText').value;
+    fieldLocks.guardAction({
+      source: 'DOCX 导出前合规审查',
+      allowRevert: true,
+      labelProceed: '确认放行并下载 .docx',
+      onProceed: executeDownload,
+    });
   }
 
   // ---- 缩放 ----
@@ -468,6 +532,7 @@ window.App = (function () {
           if (state.wz) {
             window.Store.applyPreset(p, state.form, state.opts);
             renderForm(); renderPresetChips();
+            fieldLocks.refresh();
             closeModals();
             toast(`已套用预设「${p.name}」`);
           } else toast('请先选择文种再套用预设', true);
@@ -526,6 +591,7 @@ window.App = (function () {
         const wz = window.WENZHONG.find(w => w.id === d.wzId);
         if (!wz) { toast('该文稿的文种不可用', true); return; }
         revisions.reset();
+        fieldLocks.reset();
         state.wz = wz; state.form = d.form || {}; state.body = d.body || '';
         state.opts = { ...state.opts, attachment: '', ...(d.opts || {}) };
         state.docId = d.id;
@@ -578,9 +644,13 @@ window.App = (function () {
     $('#sampleBtn').addEventListener('click', useSample);
     $('#saveDocBtn').addEventListener('click', () => saveToLibrary(false));
     $('#dlBtn').addEventListener('click', download);
+    $('#flAuditOpen').addEventListener('click', () => {
+      if (!fieldLocks.isActive()) fieldLocks.snapshotCurrent(true);
+      fieldLocks.openDiffDialog({ source: '成文合规审查留痕', allowRevert: true });
+    });
     $('#printBtn').addEventListener('click', () => window.print());
     $('#byokLink').addEventListener('click', (e) => { e.preventDefault(); openSettings(); });
-    $('#bodyText').addEventListener('input', () => { revisions.reset(); updateCount(); });
+    $('#bodyText').addEventListener('input', () => { revisions.reset(); updateCount(); fieldLocks.refresh(); });
     $('#bodyText').addEventListener('blur', () => { state.body = $('#bodyText').value; persist(); });
 
     $('#btnSettings').addEventListener('click', openSettings);

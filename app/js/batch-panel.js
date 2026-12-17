@@ -1,7 +1,7 @@
 // Modal input and joined data live only while this dialog is open.
 window.BatchPanel = function (adapters) {
   'use strict';
-  const { read, allowed } = adapters;
+  const { read, allowed, checkBatch, guardBatch } = adapters;
   const core = window.BatchLetters;
   const $ = id => document.getElementById('batch' + id);
   const dialog = $('Dialog');
@@ -127,7 +127,15 @@ window.BatchPanel = function (adapters) {
       const changedFirst = ['changed', 'new', 'same'];
       const counts = changedFirst.map(key => states[key] + ' ' + letters.filter(l => l.state === key).length);
       $('Counts').textContent = [...counts, '移除 ' + removed.length].join('  /  ');
-      $('Notice').textContent = removed.length ? '不再列入清单：' + removed.join('、') + '。请自行回收旧件，程序不会删除文件。' : '';
+      const removedNotice = removed.length ? '不再列入清单：' + removed.join('、') + '。请自行回收旧件，程序不会删除文件。' : '';
+      let lockNotice = '';
+      if (checkBatch) {
+        const lockCheck = checkBatch(source, letters);
+        if (lockCheck && lockCheck.blocked) {
+          lockNotice = '字段锁预警：' + lockCheck.reason + '（打包前将拦截）。';
+        }
+      }
+      $('Notice').textContent = [removedNotice, lockNotice].filter(Boolean).join(' ');
       $('Summary').textContent = '现有 ' + letters.length + ' 份 · ' + letters.filter(l => l.issues.some(i => i.level === 'warn')).length + ' 份有警告';
       for (const l of letters) $('List').add(new Option('第 ' + l.rowNo + ' 行 · ' + l.id + ' · ' + states[l.state] +
         (l.issues.some(i => i.level === 'warn') ? ' · 留意' : '')));
@@ -150,20 +158,34 @@ window.BatchPanel = function (adapters) {
     if (JSON.stringify(source) !== JSON.stringify(read()) || !allowed()) {
       invalidate(); status('模板或权限已变化，请关闭后重开。'); return;
     }
-    const id = version;
-    loading(true);
-    status('打包中，关闭窗口可取消。');
-    try {
-      const blob = await core.build(plan, {
-        full: $('Full').checked, renderDocx: FormatEngine.buildDocxBlob,
-        alive: () => live(id) && allowed() && JSON.stringify(source) === JSON.stringify(read()),
-        progress: (n, max) => { if (live(id)) status('打包 ' + n + ' / ' + max + ' …'); },
-      });
-      if (!live(id)) return;
-      save(blob, 'letters.zip');
-      status('已请求下载。请解压并核对清单，只向每位收件人提供对应文件。');
-    } catch (e) { if (live(id)) status(e.message); }
-    finally { if (live(id)) { $('Approve').checked = false; loading(false); } }
+    const runBuild = async () => {
+      if (!plan || busy || !dialog.open) return;
+      if (JSON.stringify(source) !== JSON.stringify(read()) || !allowed()) {
+        invalidate(); status('模板或权限已变化，请关闭后重开。'); return;
+      }
+      const id = version;
+      loading(true);
+      status('打包中，关闭窗口可取消。');
+      try {
+        const blob = await core.build(plan, {
+          full: $('Full').checked, renderDocx: FormatEngine.buildDocxBlob,
+          alive: () => live(id) && allowed() && JSON.stringify(source) === JSON.stringify(read()),
+          progress: (n, max) => { if (live(id)) status('打包 ' + n + ' / ' + max + ' …'); },
+        });
+        if (!live(id)) return;
+        save(blob, 'letters.zip');
+        status('已请求下载。请解压并核对清单，只向每位收件人提供对应文件。');
+      } catch (e) { if (live(id)) status(e.message); }
+      finally { if (live(id)) { $('Approve').checked = false; loading(false); } }
+    };
+    if (guardBatch) {
+      const gate = guardBatch(source, plan.letters, () => { runBuild(); });
+      if (gate && gate.blocked) {
+        status('字段锁已拦截：' + (gate.reason || '存在锁定字段被改动，请先处理拦截项'));
+      }
+    } else {
+      await runBuild();
+    }
   };
   let verification = 0;
   function clearResult() { verification++; $('Verified').textContent = ''; }

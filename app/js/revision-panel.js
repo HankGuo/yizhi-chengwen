@@ -1,7 +1,7 @@
 // No localStorage, network or dynamic HTML for incoming proposals.
 window.RevisionPanel = function (adapters) {
   'use strict';
-  const { read, write } = adapters;
+  const { read, write, checkLock, guardApply } = adapters;
   const el = (id) => document.getElementById(id);
   const dialog = el('revisionDialog');
   const paste = el('revisionPaste');
@@ -43,6 +43,12 @@ window.RevisionPanel = function (adapters) {
     const flags = edits.filter((part) => part.cues.length).length;
     feedback.textContent = edits.length + ' 处变更 · ' + flags + ' 处需留意 · 已采用 ' + accepted + ' 处';
     if (!result.trim()) feedback.textContent += ' · 合并后不能为空';
+    else if (accepted && checkLock) {
+      const lockRes = checkLock(result);
+      if (lockRes && lockRes.blocked) {
+        feedback.textContent += ' · 字段锁拦截 ' + lockRes.violations.length + ' 项';
+      }
+    }
     apply.disabled = !accepted || !result.trim() || result === original.body;
   }
 
@@ -134,10 +140,22 @@ window.RevisionPanel = function (adapters) {
       return;
     }
     const result = window.Revisions.combine(blocks);
-    last = { before: original.body, after: { source: original.source, body: result } };
-    write(result);
-    undo.hidden = false;
-    dialog.close();
+    const commitMerge = () => {
+      if (!same(original, read())) {
+        feedback.textContent = '原稿已变化，请取消后重新比对。';
+        apply.disabled = true;
+        return;
+      }
+      last = { before: original.body, after: { source: original.source, body: result } };
+      write(result);
+      undo.hidden = false;
+      dialog.close();
+    };
+    if (guardApply) {
+      guardApply(result, commitMerge);
+    } else {
+      commitMerge();
+    }
   });
   undo.addEventListener('click', () => {
     if (last && same(last.after, read())) write(last.before);

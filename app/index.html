@@ -10,6 +10,7 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%23B42318'/><text x='50' y='70' font-size='54' text-anchor='middle' fill='white' font-family='serif' font-weight='700'>文</text></svg>">
 <link rel="stylesheet" href="revisions.css">
 <link rel="stylesheet" href="batch.css">
+<link rel="stylesheet" href="field-lock.css">
 </head>
 <body>
 <header class="topbar">
@@ -85,6 +86,30 @@
       </div>
     </div>
 
+    <section id="fieldLockBar" class="fl-card" aria-label="字段锁与防误改">
+      <div class="fl-head">
+        <div class="fl-title-row">
+          <i class="ph ph-lock-simple"></i>
+          <strong>字段锁 · 防误改</strong>
+          <span id="flStatusBadge" class="fl-badge">未锁定</span>
+        </div>
+        <div class="fl-actions">
+          <button id="flSnapshotBtn" type="button" class="btn btn-secondary fl-btn-sm"><i class="ph ph-lock-key"></i> 锁定当前基准字段</button>
+          <button id="flDiffOpenBtn" type="button" class="btn btn-secondary fl-btn-sm hidden"><i class="ph ph-scales"></i> 红黑合规对照</button>
+          <button id="flClearBtn" type="button" class="btn btn-ghost fl-btn-sm hidden">解除全部锁定</button>
+        </div>
+      </div>
+      <div id="flControls" class="fl-controls hidden">
+        <div id="flCatChips" class="fl-chips" role="group" aria-label="锁定字段类别"></div>
+        <div class="fl-custom-row">
+          <input id="flClauseInput" type="text" placeholder="添加自定义锁定短语或关键条款（回车添加），如：未登记人员不得入场" autocomplete="off">
+          <button id="flAddClauseBtn" type="button" class="btn btn-secondary fl-btn-sm">锁定条款</button>
+        </div>
+        <div id="flInventory" class="fl-inventory"></div>
+        <div id="flAlertStrip" class="fl-alert hidden" role="alert"></div>
+      </div>
+    </section>
+
     <div class="action-bar">
       <button id="aiBtn" class="btn btn-primary"><i class="ph ph-sparkle"></i> AI 拟稿</button>
       <button id="revisionOpen" class="btn btn-secondary"><i class="ph ph-git-diff"></i> 比对改稿</button>
@@ -117,6 +142,10 @@
           <h3><i class="ph ph-check-fat"></i> 格式自查</h3>
           <div id="checkList" class="check-list"></div>
         </div>
+        <div class="rail-block" id="flRailBlock">
+          <h3><i class="ph ph-shield-check"></i> 字段锁审查</h3>
+          <div id="flRailSummary" class="fl-rail-box"></div>
+        </div>
       </aside>
       <div class="preview-col">
         <div class="preview-toolbar">
@@ -135,6 +164,7 @@
           <button id="dlBtn" class="btn btn-primary btn-lg"><i class="ph ph-download-simple"></i> 下载 .docx</button>
           <button id="batchOpen" class="btn btn-secondary"><i class="ph ph-files"></i> 名单套打 / 核件</button>
           <button id="reviewOpen" class="btn btn-secondary"><i class="ph ph-list-checks"></i> DOCX 验版卡</button>
+          <button id="flAuditOpen" class="btn btn-secondary"><i class="ph ph-scales"></i> 合规审查留痕单</button>
           <span class="spacer"></span>
           <div id="dlGate" class="hidden"></div>
         </div>
@@ -378,6 +408,52 @@
 </dialog>
 <script src="js/batch.js"></script>
 <script src="js/batch-panel.js"></script>
+<dialog id="fieldLockDialog" class="modal" aria-labelledby="flDlgTitle">
+  <header id="flDlgHead" class="fl-dlg-head">
+    <div>
+      <h2 id="flDlgTitle">红黑合规审查 · 字段锁拦截</h2>
+      <p id="flDlgSub" class="fl-dlg-sub"></p>
+      <p id="flDlgHash" class="fl-dlg-hash"></p>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <span id="flDlgVerdict" class="fl-verdict-pill is-blocked">BLOCKED</span>
+      <button id="flDlgCloseX" type="button" class="icon-btn" aria-label="关闭合规审查弹窗"><i class="ph ph-x"></i></button>
+    </div>
+  </header>
+  <div class="fl-dlg-body">
+    <section id="flDlgViolationsSec" class="fl-section">
+      <div class="fl-section-head">
+        <h3>被篡改或删除的锁定字段</h3>
+        <button id="flRevertAllBtn" type="button" class="btn btn-secondary fl-btn-sm">全部恢复原值</button>
+      </div>
+      <div id="flDlgViolations" class="fl-violations"></div>
+    </section>
+    <section class="fl-section">
+      <div class="fl-section-head">
+        <h3>红黑合规对照表（元数据与正文）</h3>
+      </div>
+      <table class="fl-diff-table">
+        <thead>
+          <tr><th>位置 / 字段</th><th>判定</th><th>基准原文（红字删除）</th><th>候选文本（黑字改写）</th></tr>
+        </thead>
+        <tbody id="flDlgDiffBody"></tbody>
+      </table>
+    </section>
+    <details class="fl-section fl-inv-details">
+      <summary>查看全部锁定字段清单与人工解锁记录</summary>
+      <div id="flDlgInvList" class="fl-inv-list"></div>
+    </details>
+  </div>
+  <footer class="fl-dlg-footer">
+    <span id="flDialogStatus" role="status"></span>
+    <button id="flExportMdBtn" type="button" class="btn btn-secondary fl-btn-sm"><i class="ph ph-file-md"></i> 导出留痕单 (.md)</button>
+    <button id="flExportHtmlBtn" type="button" class="btn btn-secondary fl-btn-sm"><i class="ph ph-file-html"></i> 导出留痕单 (.html)</button>
+    <button id="flCloseBtn" type="button" class="btn btn-secondary">关闭</button>
+    <button id="flProceedBtn" type="button" class="btn btn-primary" hidden disabled>确认放行并继续</button>
+  </footer>
+</dialog>
+<script src="js/field-lock.js"></script>
+<script src="js/field-lock-panel.js"></script>
 <script src="js/app.js"></script>
 <script src="js/review-record.js"></script>
 <script src="js/review-card.js"></script>
