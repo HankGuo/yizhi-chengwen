@@ -3,6 +3,8 @@
 > **一份模板，最多 200 份独立 Word。改一行，只补发一份。** 可纯本地工作，也可接入自行选择的 AI 服务。
 > 无后端 · 免安装 · 买断制商业产品。AI 请求由所选服务商计费。
 
+> **授权声明（Commercial Proprietary）**：本仓库公开 `app/` 源码**仅供安全与离线透明自查，并非开源软件**。个人解锁全量 22 种文种及任何机构/单位商用均须购买正式激活码；未经授权不得复制、修改、再分发或对外提供同类服务（仅 `skill/gongwen-chengwen/` 单独采用 MIT 协议，详见 [LICENSE](LICENSE)）。
+
 **线上地址：https://hankguo.github.io/yizhi-chengwen/** （GitHub Pages，main 为源码、pages 分支为部署产物）
 
 ### English Summary
