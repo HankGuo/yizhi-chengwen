@@ -86,10 +86,48 @@ class Revisions(unittest.TestCase):
         expect(p.locator('#bodyText')).to_have_value("新稿")
         self.assertEqual(self.network, [])
 
+    def test_field_lock_paid_content_stays_out_of_default_receipt(self):
+        p = self.p
+        p.click('#flSnapshotBtn')
+        p.fill('#bodyText', AFTER)
+        p.click('#flDiffOpenBtn')
+        expect(p.locator('#flDlgVerdict')).to_contain_text('BLOCKED')
+        with tempfile.TemporaryDirectory() as folder:
+            public = Path(folder) / 'redacted.html'
+            with p.expect_download() as item:
+                p.click('#flExportHtmlBtn')
+            item.value.save_as(public)
+            summary = public.read_text(encoding='utf-8')
+            self.assertIn('文字差异已隐去', summary)
+            for exclusion in ['关于交流会安排的通知', '200 元', '20 元', '不得入场', '报告厅']:
+                self.assertNotIn(exclusion, summary)
+            p.check('#flExportFull')
+            with p.expect_download() as item:
+                p.click('#flExportHtmlBtn')
+            full = Path(folder) / 'full.html'
+            item.value.save_as(full)
+            self.assertIn('200 元', full.read_text(encoding='utf-8'))
+        p.click('#flCloseBtn')
+        p.click('#flDiffOpenBtn')
+        expect(p.locator('#flExportFull')).not_to_be_checked()
+        self.assertEqual(self.network, [])
+
     def test_failed_and_streamed_proposals_do_not_overwrite(self):
         p = self.p
         endpoint = 'https://fixture.invalid/chat/completions'
         p.evaluate("AI.saveConfig({baseUrl:'https://fixture.invalid', key:'fixture'})")
+        self.assertNotIn('fixture"', p.evaluate('localStorage.getItem("yizhi.ai")'))
+        confirmations = []
+        def on_dialog(dialog):
+            confirmations.append(dialog.message)
+            if len(confirmations) == 1:
+                dialog.dismiss()
+            else:
+                dialog.accept()
+        p.on('dialog', on_dialog)
+        p.click('#aiBtn')
+        self.assertEqual(self.network, [])
+        self.assertIn(endpoint, confirmations[0])
         p.route(endpoint, lambda r: r.abort())
         p.click('#aiBtn')
         p.locator('#aiStatus.is-err').wait_for()

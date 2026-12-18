@@ -424,3 +424,13 @@ test('edge cases: category toggles, disabled lock, salutation/title tampering, d
   assert.ok(bigRes.violations.some((v) => v.expected === '50万元' && v.actual === '5万元'));
 });
 
+
+test('no eligible field lock reports NOT_CHECKED, never PASS', () => {
+  const blank = {wz:{id:'tongzhi'},form:{},opts:{},body:'普通文字'};
+  const result = FieldLock.verifyFieldLocks(blank,blank,{enabled:false});
+  assert.equal(result.summary.verdict,'NOT_CHECKED');
+  assert.equal(result.blocked,false);
+  assert.match(FieldLock.renderAuditReportMarkdown(result),/NOT_CHECKED/);
+  assert.match(FieldLock.renderAuditReportHtml(result),/NOT_CHECKED/);
+  assert.doesNotMatch(FieldLock.renderAuditReportMarkdown(result),/审查通过/);
+});

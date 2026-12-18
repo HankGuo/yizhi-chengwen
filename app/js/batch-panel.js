@@ -6,7 +6,7 @@ window.BatchPanel = function (adapters) {
   const $ = id => document.getElementById('batch' + id);
   const dialog = $('Dialog');
   const status = text => { $('Status').textContent = text; };
-  const states = { new: '新增', changed: '变动', same: '沿用' };
+  const states = { new: '新增', changed: '变动', same: '待核沿用' };
   let source, template, plan, version = 0, busy = false;
   const live = id => dialog.open && id === version;
   function invalidate() {
@@ -19,6 +19,8 @@ window.BatchPanel = function (adapters) {
     $('Info').replaceChildren();
     $('Summary').textContent = '';
     $('Counts').textContent = '';
+    $('Receipt').value = '';
+    $('ReceiptRow').hidden = true;
     $('Files').textContent = '打包 DOCX';
     $('Files').disabled = true;
     $('Notice').textContent = '';
@@ -33,7 +35,7 @@ window.BatchPanel = function (adapters) {
   function clear() {
     invalidate();
     template = source = null;
-    $('Data').value = $('Csv').value = $('Past').value = $('Manifest').value = $('Docs').value = '';
+    $('Data').value = $('Csv').value = $('Past').value = $('PastHash').value = $('Carry').value = $('Manifest').value = $('Docs').value = '';
     $('Verified').textContent = $('Names').textContent = '';
     $('Verify').open = false;
     loading(false);
@@ -70,8 +72,13 @@ window.BatchPanel = function (adapters) {
     save(new Blob(['\uFEFF', columns.join(',') + '\r\n'], { type: 'text/csv;charset=utf-8' }), 'columns.csv');
   };
   $('Data').oninput = () => { $('Csv').value = ''; invalidate(); };
-  $('Past').onchange = invalidate;
-  $('Forget').onclick = () => { $('Past').value = ''; invalidate(); };
+  $('Past').onchange = $('PastHash').oninput = invalidate;
+  $('Carry').onchange = () => {
+    $('Approve').checked = false;
+    if (plan) refresh();
+  };
+  $('Receipt').onclick = () => $('Receipt').select();
+  $('Forget').onclick = () => { $('Past').value = $('PastHash').value = $('Carry').value = ''; invalidate(); };
   $('Csv').onchange = async () => {
     invalidate();
     const id = version;
@@ -118,7 +125,7 @@ window.BatchPanel = function (adapters) {
     status('正在检查整份名单…');
     try {
       const file = $('Past').files[0];
-      const previous = file ? core.manifest(await readFile(file, 128000)) : new Map();
+      const previous = file ? await core.readPrior(file, $('PastHash').value) : new Map();
       if (!live(id)) return;
       const result = await core.plan(template, $('Data').value, previous, { parseText: Parser.parseText, check: Checker.run });
       if (!live(id)) return;
@@ -167,14 +174,18 @@ window.BatchPanel = function (adapters) {
       loading(true);
       status('打包中，关闭窗口可取消。');
       try {
+        let receipt;
         const blob = await core.build(plan, {
-          full: $('Full').checked, renderDocx: FormatEngine.buildDocxBlob,
+          full: $('Full').checked, carryFiles: [...$('Carry').files], receipt: r => { receipt = r; }, renderDocx: FormatEngine.buildDocxBlob,
           alive: () => live(id) && allowed() && JSON.stringify(source) === JSON.stringify(read()),
           progress: (n, max) => { if (live(id)) status('打包 ' + n + ' / ' + max + ' …'); },
         });
         if (!live(id)) return;
         save(blob, 'letters.zip');
-        status('已请求下载。请解压并核对清单，只向每位收件人提供对应文件。');
+        $('Receipt').value = receipt.manifestHash;
+        $('ReceiptRow').hidden = false;
+        status('沿用旧件已核对 ' + receipt.carried + ' 份，新打包 ' + receipt.issued +
+          ' 份。已请求下载；请独立留存摘要，解压后核件，再向每位收件人提供对应文件。');
       } catch (e) { if (live(id)) status(e.message); }
       finally { if (live(id)) { $('Approve').checked = false; loading(false); } }
     };

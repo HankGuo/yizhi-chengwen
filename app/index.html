@@ -197,7 +197,7 @@
     <div class="field">
       <label for="cfgKey">API Key</label>
       <input id="cfgKey" type="password" placeholder="sk-…" autocomplete="off">
-      <p class="field-help">Key 仅保存在本机浏览器 localStorage。推荐 DeepSeek：platform.deepseek.com 注册即送额度。</p>
+      <p class="field-help">Key 只保留在当前页面内存，刷新或关闭即清除。发送前会显示实际接收接口。请勿提交涉密材料。</p>
     </div>
     <div id="connResult" class="conn-result hidden"></div>
     <div class="modal-actions">
@@ -370,7 +370,9 @@
     <label>名单文件 <input id="batchCsv" type="file" accept=".csv,.tsv,.txt"></label>
     <textarea id="batchData" aria-label="完整名单" rows="5" autocomplete="off" spellcheck="false" placeholder="单号,单位,人数&#10;A01,培训组,12&#10;A02,演示组,20"></textarea>
     <label>上期 manifest.json（选填）<input id="batchPast" type="file" accept=".json"></label>
-    <p>如有上期清单，名单仍需包含全部单号。默认只补发新增和变动文件，未改变的沿用旧文件。</p>
+    <label>独立留存的上期摘要 <input id="batchPastHash" type="text" maxlength="64" autocomplete="off" spellcheck="false" placeholder="64 位 SHA-256"></label>
+    <label>准备沿用的 Word 文件 <input id="batchCarry" type="file" multiple accept=".docx"></label>
+    <p>补发仍需完整名单。以上期另处留存的摘要核对清单；只选择预检列为「待核沿用」的 Word，打包前核对每份。首次发文或旧版清单请留空并全量重做。</p>
     <div class="mail-tools">
       <button id="batchCheck" class="btn btn-primary">整批预检</button>
       <button id="batchStarter" class="btn btn-secondary">下载空表头</button>
@@ -392,6 +394,7 @@
       <label><input type="checkbox" id="batchApprove"> 已核对内容、单号与收件人。此处仅预览文字，仍需验版。</label>
     </fieldset>
   </section>
+  <label id="batchReceiptRow" hidden>请将本期清单摘要独立留存（不要与唯一一份 ZIP 一起保存）<input id="batchReceipt" type="text" readonly></label>
   <details id="batchVerify">
     <summary>解压后核件 · 独立于当前稿件</summary>
     <p>选择最新清单和全套文件（含沿用件），比对文件名与 SHA-256。只验字节，不验证来源、收件人或签发权。</p>
@@ -446,6 +449,7 @@
   </div>
   <footer class="fl-dlg-footer">
     <span id="flDialogStatus" role="status"></span>
+      <label><input type="checkbox" id="flExportFull"> 下载含原值及文字差异的完整版（请妥善保管）</label>
     <button id="flExportMdBtn" type="button" class="btn btn-secondary fl-btn-sm"><i class="ph ph-file-md"></i> 导出留痕单 (.md)</button>
     <button id="flExportHtmlBtn" type="button" class="btn btn-secondary fl-btn-sm"><i class="ph ph-file-html"></i> 导出留痕单 (.html)</button>
     <button id="flCloseBtn" type="button" class="btn btn-secondary">关闭</button>

@@ -3,7 +3,12 @@
   'use strict';
   const encoder = new TextEncoder();
   const LIMIT = 200;
-  const VERSION = 'yizhi-letters/1';
+  const VERSION = 'yizhi-letters/2';
+  const LEGACY_VERSION = 'yizhi-letters/1';
+  // Update this with any change that can alter rendered Word bytes/layout.
+  const RENDERER = 'yizhi-docx/2026-12-19';
+  const trustedPrior = new WeakMap();
+  const planned = new WeakMap();
   const idPattern = /^[A-Z0-9][A-Z0-9_-]{0,23}$/;
   const digestPattern = /^[0-9a-f]{64}$/;
   const unsafeText = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u202a-\u202e\u2066-\u2069\ufffe\uffff]/;
@@ -96,19 +101,55 @@
     let data;
     try { data = JSON.parse(text); } catch { fail('清单必须是本工具生成的 manifest.json。'); }
     const entries = data?.records;
-    if (data?.format !== VERSION || !Array.isArray(entries) || !entries.length || entries.length > LIMIT) fail('清单格式或版本不符。');
+    if (![VERSION, LEGACY_VERSION].includes(data?.format) || !Array.isArray(entries) || !entries.length || entries.length > LIMIT) fail('清单格式或版本不符。');
     const index = new Map();
     for (const item of entries) {
       if (!item || !validId(item.id) || index.has(item.id) ||
         !['input', 'sha256'].every(k => typeof item[k] === 'string' && digestPattern.test(item[k]))) fail('清单存在无效单号、重复单号或错误摘要。');
       index.set(item.id, { id: item.id, input: item.input, sha256: item.sha256 });
     }
+    if (data.format === VERSION) {
+      if (typeof data.renderer !== 'string' || !/^yizhi-docx\/\d{4}-\d{2}-\d{2}$/.test(data.renderer) ||
+          typeof data.template !== 'string' || !digestPattern.test(data.template) ||
+          !(data.parent === null || typeof data.parent === 'string' && digestPattern.test(data.parent)) ||
+          !Array.isArray(data.included) || !Array.isArray(data.removed)) fail('清单缺少渲染版本、批次关系或文件列表。');
+      for (const [values, present] of [[data.included, true], [data.removed, false]]) {
+        if (values.length > LIMIT || new Set(values).size !== values.length ||
+            values.some(id => !validId(id) || index.has(id) !== present)) fail('清单文件列表与记录不一致。');
+      }
+      if (!data.parent && (data.removed.length || data.included.length !== index.size)) fail('首发或全量清单必须包含全部文件。');
+    }
+    return index;
+  }
+
+  // Trust is anchored to an independently retained hash, never a checksum inside
+  // the candidate file. Hash the exact bytes before decoding.
+  async function readPrior(file, expectedHash) {
+    const expected = String(expectedHash ?? '').trim().toLowerCase();
+    if (!digestPattern.test(expected)) fail('需要从上期独立留存记录输入 64 位清单 SHA-256。');
+    if (!file || !file.size || file.size > 128000) fail('未选择上期清单或清单过大。');
+    const bytes = await file.arrayBuffer();
+    if (await digest(bytes) !== expected) fail('上期清单摘要与独立留存值不一致，请勿沿用。');
+    let source;
+    try { source = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
+    catch { fail('清单必须是 UTF-8。'); }
+    const index = manifest(source);
+    const data = JSON.parse(source);
+    if (data.format !== VERSION || data.renderer !== RENDERER) {
+      fail('上期清单没有当前排版版本，不能沿用。请移除上期清单后全量重做。');
+    }
+    trustedPrior.set(index, expected);
     return index;
   }
 
   // Before rendering any files check the entire set, including unused previous IDs.
   // Renderer version is part of this protocol: bump when layout defaults change.
   async function plan(template, csv, previous, { parseText, check }) {
+    const parent = trustedPrior.get(previous);
+    if (previous.size && !parent) fail('不能沿用未经独立摘要核对的上期清单。');
+    const templateHash = await digest(encoder.encode(JSON.stringify([
+      RENDERER, template.wz.id, template.wz.direction, template.form, template.opts, template.body,
+    ])));
     const [headers, ...rows] = parse(csv);
     if (headers.some(v => !v) || new Set(headers).size !== headers.length) fail('表头不能有空列或重复列。');
     const expected = new Set(['单号', ...template.names]);
@@ -132,7 +173,7 @@
       const issues = check(cfg);
       const critical = issues.find(issue => issue.level === 'error');
       if (critical) { problem(critical.msg); continue; }
-      const payload = JSON.stringify([VERSION, cfg.wz.id, cfg.wz.direction, cfg.form, cfg.opts, cfg.blocks]);
+      const payload = JSON.stringify([RENDERER, cfg.wz.id, cfg.wz.direction, cfg.form, cfg.opts, cfg.blocks]);
       total += payload.length;
       if (total > 2_000_000) fail('展开的文稿过长，请拆分名单（总计含排版信息限 200 万字符）。');
       const input = await digest(encoder.encode(payload));
@@ -144,7 +185,9 @@
     }
     if (errors.length) fail(errors.slice(0, 8).join('\n') + (errors.length > 8 ? '\n共 ' + errors.length + ' 条错误' : ''));
     const removed = Array.from(previous.keys()).filter(key => !seen.has(key));
-    return { letters, removed };
+    const result = { letters, removed };
+    planned.set(result, { templateHash, parent: parent ?? null });
+    return result;
   }
 
   // ZIP32, STORE only. The inner DOCX files are already compressed.
@@ -187,10 +230,25 @@
     return new Blob([...files, ...directory, end], { type: 'application/zip' });
   }
 
-  async function build({ letters, removed }, { full, renderDocx, alive, progress }) {
+  async function build(plan, { full, renderDocx, alive, progress, carryFiles = [], receipt = () => {} }) {
+    const meta = planned.get(plan);
+    if (!meta) fail('请先完成整批预检。');
+    const { letters, removed } = plan;
     const records = [], entries = [];
     const include = letters.filter(l => full || l.state !== 'same');
     if (!include.length && !removed.length) fail('没有变化，无须另发。');
+    const carried = new Map(letters.filter(l => !full && l.state === 'same').map(l => [l.id, l.old]));
+    if (carried.size) {
+      if (!meta.parent) fail('缺少确认过的上期清单。');
+      if (!carryFiles.length) fail('请先选择所有沿用件的实际 Word 文件。');
+      const checked = await verify(carried, carryFiles);
+      if (checked.missing.length || checked.modified.length || checked.unexpected.length) {
+        const details = [['缺少', checked.missing], ['内容不符', checked.modified], ['额外或重名', checked.unexpected]]
+          .filter(([, files]) => files.length).map(([label, files]) =>
+            label + ' ' + files.length + '：' + files.slice(0, 5).join('、')).join('；');
+        fail('沿用件核验未通过：' + details);
+      }
+    }
     let size = 0;
     for (const letter of letters) {
       if (!alive()) fail('已取消，未下载文件。');
@@ -203,9 +261,15 @@
       progress(entries.length, include.length);
     }
     if (!alive()) fail('已取消，未下载文件。');
-    const metadata = { format: VERSION, records, removed, included: include.map(l => l.id) };
-    entries.push(['manifest.json', encoder.encode(JSON.stringify(metadata, null, 2))]);
-    return zip(entries);
+    const metadata = { format: VERSION, renderer: RENDERER, template: meta.templateHash,
+      parent: meta.parent, records, removed, included: include.map(l => l.id) };
+    const manifestBytes = encoder.encode(JSON.stringify(metadata, null, 2));
+    entries.push(['manifest.json', manifestBytes]);
+    const manifestHash = await digest(manifestBytes);
+    if (!alive()) fail('已取消，未下载文件。');
+    const archive = zip(entries);
+    receipt({ manifestHash, carried: carried.size, issued: include.length });
+    return archive;
   }
 
   async function verify(index, files) {
@@ -223,7 +287,7 @@
     results.missing = [...pending];
     return results;
   }
-  const api = { parse, extract, plan, build, manifest, verify };
+  const api = { parse, extract, plan, build, manifest, readPrior, verify };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else globalThis.BatchLetters = api;
 })();

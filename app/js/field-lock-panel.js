@@ -72,15 +72,35 @@ window.FieldLockPanel = function (adapters) {
     const result = evaluate(candidate, { ignorePlaceholderSlots: !!(ctx && ctx.ignorePlaceholderSlots) });
     if (!result) return;
     const sourceLabel = (ctx && ctx.source) || '本地字段锁合规审查';
+    const displayFull = !!el('flExportFull')?.checked;
     const meta = await FL.buildAuditMeta(baseline, candidate, { source: sourceLabel });
+    const report = displayFull ? result : {
+      redacted: true,
+      blocked: result.blocked,
+      summary: result.summary,
+      inventory: [],
+      diffHunks: [],
+      violations: result.violations.map(v => ({
+        id: v.id,
+        status: v.status,
+        categoryLabel: v.categoryLabel,
+        label: '已隐去位置',
+        expected: '已隐去',
+        actual: '已隐去',
+      })),
+    };
+    if (!displayFull) {
+      meta.docTitle = '已隐去';
+      meta.source = '本地字段锁审查（隐去原文）';
+    }
     const stamp = meta.timestamp.replace(/[:.]/g, '-').slice(0, 19);
     const shortHash = meta.candidateHash.slice(0, 8);
     if (format === 'html') {
-      const html = FL.renderAuditReportHtml(result, meta);
+      const html = FL.renderAuditReportHtml(report, meta);
       downloadFile(html, `compliance-audit-${stamp}-${shortHash}.html`, 'text/html;charset=utf-8');
       toast('已导出红黑合规审查留痕单（HTML）');
     } else {
-      const md = FL.renderAuditReportMarkdown(result, meta);
+      const md = FL.renderAuditReportMarkdown(report, meta);
       downloadFile(md, `compliance-audit-${stamp}-${shortHash}.md`, 'text/markdown;charset=utf-8');
       toast('已导出红黑合规审查留痕单（Markdown）');
     }
@@ -120,8 +140,8 @@ window.FieldLockPanel = function (adapters) {
       badge.className = 'fl-badge is-blocked';
       badge.textContent = `已阻断 · ${result.violations.length} 项变动`;
     } else {
-      badge.className = 'fl-badge is-ok';
-      badge.textContent = `已锁定 ${result.summary.lockedTotal} 项 · 一致`;
+      badge.className = result.summary.verdict === 'PASS' ? 'fl-badge is-ok' : 'fl-badge';
+      badge.textContent = result.summary.verdict === 'PASS' ? `已锁定 ${result.summary.lockedTotal} 项 · 一致` : '未核查 · 无适用锚点';
     }
 
     // 类别开关芯片
@@ -212,8 +232,8 @@ window.FieldLockPanel = function (adapters) {
       'div',
       result.blocked
         ? `已阻断：${result.violations.length} 项锁定字段被改动，DOCX 导出已拦截。`
-        : `审查通过：${result.summary.lockedIntact} / ${result.summary.lockedTotal} 项锁定字段一致。`,
-      'fl-rail-status ' + (result.blocked ? 'is-blocked' : 'is-ok')
+        : result.summary.verdictText,
+      'fl-rail-status ' + (result.blocked ? 'is-blocked' : result.summary.verdict === 'PASS' ? 'is-ok' : 'is-idle')
     );
     box.appendChild(statusBox);
 
@@ -300,10 +320,10 @@ window.FieldLockPanel = function (adapters) {
     const proceedBtn = el('flProceedBtn');
 
     head.className = 'fl-dlg-head ' + (result.blocked ? '' : 'is-ok');
-    title.textContent = result.blocked ? '红黑合规审查 · 字段锁已拦截' : '红黑合规审查 · 全部锁定字段一致';
+    title.textContent = result.blocked ? '字段锁审查 · 已拦截' : result.summary.verdict === 'PASS' ? '字段锁审查 · 已锁定字段一致' : '字段锁审查 · 未核查';
     sub.textContent = (dialogCtx.subjectNote ? dialogCtx.subjectNote + ' · ' : '') + result.summary.verdictText;
     verdict.className = 'fl-verdict-pill ' + (result.blocked ? 'is-blocked' : 'is-ok');
-    verdict.textContent = result.blocked ? 'BLOCKED · 已阻断' : 'PASS · 可放行';
+    verdict.textContent = result.blocked ? 'BLOCKED · 已阻断' : result.summary.verdict === 'PASS' ? 'PASS · 已锁定字段一致' : 'NOT_CHECKED · 未核查';
 
     hashLine.textContent = '正在计算本地 SHA-256…';
     const renderStamp = Date.now();
@@ -631,6 +651,7 @@ window.FieldLockPanel = function (adapters) {
 
   el('fieldLockDialog')?.addEventListener('close', () => {
     dialogCtx = null;
+    if (el('flExportFull')) el('flExportFull').checked = false;
   });
 
   refresh();

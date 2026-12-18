@@ -981,12 +981,12 @@
     const blocked = violations.length > 0;
     const lockedActive = inventory.filter((x) => x.locked);
     const summary = {
-      verdict: blocked ? 'BLOCKED' : 'PASS',
+      verdict: blocked ? 'BLOCKED' : lockedActive.length ? 'PASS' : 'NOT_CHECKED',
       verdictText: blocked
         ? `已阻断：检测到 ${violations.length} 项锁定字段被篡改或删除`
         : lockedActive.length
           ? `通过：全部 ${lockedActive.length} 项锁定字段保持一致`
-          : '通过：当前未启用字段锁或无锁定锚点',
+          : '未核查：未启用字段锁或没有适用的锁定锚点',
       lockedTotal: lockedActive.length,
       lockedIntact: lockedActive.filter((x) => x.status === 'intact').length,
       violationCount: violations.length,
@@ -1235,7 +1235,7 @@
     const source = meta.source || '本地合规审查';
     const auditSeed = JSON.stringify({
       version: VERSION,
-      verdict: result.summary?.verdict || (result.blocked ? 'BLOCKED' : 'PASS'),
+      verdict: result.summary?.verdict || (result.blocked ? 'BLOCKED' : 'NOT_CHECKED'),
       baselineHash,
       candidateHash,
       violations: (result.violations || []).map((v) => [v.id, v.status, v.expected, v.actual]),
@@ -1290,13 +1290,20 @@
     return rows;
   }
 
+  function auditVerdict(result) {
+    if (result.blocked) return ['BLOCKED', '已阻断'];
+    return result.summary?.verdict === 'PASS'
+      ? ['PASS', '审查通过（仅限已锁定字段）']
+      : ['NOT_CHECKED', '未核查'];
+  }
+
   function renderAuditReportMarkdown(result, meta = {}) {
     const m = resolveAuditMeta(result, meta);
-    const verdict = result.blocked ? 'BLOCKED（已阻断）' : 'PASS（审查通过）';
+    const [code, label] = auditVerdict(result);
     const lines = [
       '# 一纸成文 · 红黑合规审查留痕单',
       '',
-      `- **审查结论**：\`${result.blocked ? 'BLOCKED' : 'PASS'}\` — ${verdict}`,
+      `- **审查结论**：\`${code}\` — ${label}`,
       `- **审查摘要**：${result.summary?.verdictText || ''}`,
       `- **文稿标题**：${m.docTitle}`,
       `- **文种**：${m.wzName}`,
@@ -1304,14 +1311,14 @@
       `- **审查时间（UTC）**：${m.timestamp}`,
       `- **基准稿 SHA-256**：\`${m.baselineHash}\``,
       `- **候选稿 SHA-256**：\`${m.candidateHash}\``,
-      `- **审查留痕 SHA-256**：\`${m.auditHash}\``,
+      `- **审查输入摘要 SHA-256（非文件签名）**：\`${m.auditHash}\``,
       '',
       '## 一、阻断项明细',
       '',
     ];
 
     if (!result.violations || !result.violations.length) {
-      lines.push('无阻断项，全部已锁定字段与基准稿一致。');
+      lines.push(code === 'PASS' ? '无阻断项，全部已锁定字段与基准稿一致。' : '本次未核查字段，不能据此放行。');
     } else {
       lines.push('| 类别 | 字段/位置 | 状态 | 基准原值（红） | 当前候选值（黑） |');
       lines.push('| --- | --- | --- | --- | --- |');
@@ -1325,7 +1332,7 @@
     lines.push('', '## 二、锁定字段清单', '');
     const inv = result.inventory || [];
     if (!inv.length) {
-      lines.push('当前基准稿未检测到或未配置锁定锚点。');
+      lines.push(result.redacted ? '字段清单已隐去。' : '当前基准稿未检测到或未配置锁定锚点。');
     } else {
       lines.push('| 类别 | 项名 | 基准值 | 锁定状态 | 核对结果 |');
       lines.push('| --- | --- | --- | --- | --- |');
@@ -1338,7 +1345,7 @@
     lines.push('', '## 三、红黑合规对照表', '');
     const diffRows = groupChangedHunks(result.diffHunks);
     if (!diffRows.length) {
-      lines.push('基准稿与候选稿无差异。');
+      lines.push(result.redacted ? '文字差异已隐去。' : '基准稿与候选稿无差异。');
     } else {
       lines.push('| 位置/字段 | 判定 | 基准原文（红字删除） | 候选文本（黑字新增/改写） |');
       lines.push('| --- | --- | --- | --- |');
@@ -1363,6 +1370,7 @@
   function renderAuditReportHtml(result, meta = {}) {
     const m = resolveAuditMeta(result, meta);
     const isBlocked = !!result.blocked;
+    const [code, label] = auditVerdict(result);
     const diffRows = groupChangedHunks(result.diffHunks);
     const inv = result.inventory || [];
     const violations = result.violations || [];
@@ -1376,7 +1384,7 @@
           <td><del class="red">${htmlEscape(v.expected)}</del></td>
           <td>${v.actual ? `<strong class="blk">${htmlEscape(v.actual)}</strong>` : '<span class="muted">（已删除）</span>'}</td>
         </tr>`).join('')
-      : '<tr><td colspan="5" class="empty">无阻断项，全部锁定字段保持一致。</td></tr>';
+      : '<tr><td colspan="5" class="empty">' + (code === 'PASS' ? '无阻断项，全部锁定字段保持一致。' : '本次未核查字段，不能据此放行。') + '</td></tr>';
 
     const inventoryRows = inv.length
       ? inv.map((item) => {
@@ -1391,7 +1399,7 @@
           <td><span class="tag ${resCls}">${htmlEscape(STATUS_LABEL[item.status] || item.status)}</span></td>
         </tr>`;
       }).join('')
-      : '<tr><td colspan="5" class="empty">未配置锁定字段。</td></tr>';
+      : '<tr><td colspan="5" class="empty">' + (result.redacted ? '字段清单已隐去。' : '未配置锁定字段。') + '</td></tr>';
 
     const diffTableRows = diffRows.length
       ? diffRows.map((row) => `
@@ -1401,7 +1409,7 @@
           <td>${row.before ? `<del class="red">${htmlEscape(row.before)}</del>` : '<span class="muted">—</span>'}</td>
           <td>${row.after ? `<strong class="blk">${htmlEscape(row.after)}</strong>` : '<span class="muted">—</span>'}</td>
         </tr>`).join('')
-      : '<tr><td colspan="4" class="empty">基准稿与候选稿内容完全一致。</td></tr>';
+      : '<tr><td colspan="4" class="empty">' + (result.redacted ? '文字差异已隐去。' : '基准稿与候选稿内容完全一致。') + '</td></tr>';
 
     return `<!DOCTYPE html>
 <html lang="zh-CN">
@@ -1449,13 +1457,13 @@
       <h1>一纸成文 · 红黑合规审查留痕单</h1>
       <p class="sub">${htmlEscape(result.summary?.verdictText || '')}</p>
     </div>
-    <span class="verdict ${isBlocked ? 'verdict-blocked' : 'verdict-pass'}">${isBlocked ? 'BLOCKED · 已阻断' : 'PASS · 审查通过'}</span>
+    <span class="verdict ${isBlocked ? 'verdict-blocked' : code === 'PASS' ? 'verdict-pass' : ''}">${code} · ${label}</span>
   </header>
   <dl class="meta">
     <div><dt>文稿标题</dt><dd>${htmlEscape(m.docTitle)}</dd></div>
     <div><dt>文种 / 场景</dt><dd>${htmlEscape(m.wzName)} · ${htmlEscape(m.source)}</dd></div>
     <div><dt>审查时间（UTC）</dt><dd class="mono">${htmlEscape(m.timestamp)}</dd></div>
-    <div><dt>审查留痕 SHA-256</dt><dd class="mono">${htmlEscape(m.auditHash)}</dd></div>
+    <div><dt>审查输入摘要 SHA-256（非文件签名）</dt><dd class="mono">${htmlEscape(m.auditHash)}</dd></div>
     <div><dt>基准稿 SHA-256</dt><dd class="mono">${htmlEscape(m.baselineHash)}</dd></div>
     <div><dt>候选稿 SHA-256</dt><dd class="mono">${htmlEscape(m.candidateHash)}</dd></div>
   </dl>
@@ -1469,7 +1477,7 @@
     <thead><tr><th>类别</th><th>项名</th><th>基准值</th><th>锁定状态</th><th>核对结果</th></tr></thead>
     <tbody>${inventoryRows}</tbody>
   </table>
-  <h2>三、红黑合规对照表（${diffRows.length} 处差异）</h2>
+  <h2>三、红黑合规对照表（${result.redacted ? '已隐去' : diffRows.length + ' 处差异'}）</h2>
   <table>
     <thead><tr><th>位置/字段</th><th>判定</th><th>基准原文（红字删除）</th><th>候选文本（黑字新增/改写）</th></tr></thead>
     <tbody>${diffTableRows}</tbody>

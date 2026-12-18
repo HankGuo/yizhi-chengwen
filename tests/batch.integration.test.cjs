@@ -31,8 +31,8 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as z:
             root=ET.fromstring(d.read("word/document.xml"))
             text="".join(root.itertext())
             assert "附件：组"+rec["id"]+"回执" in text and "【" not in text
-    print(json.dumps(m))
-`], { input: Buffer.from(bytes), encoding:'utf8' });
+    print(json.dumps({"index":m,"raw":z.read("manifest.json").decode(), "docs":[[n,z.read(n).hex()] for n in z.namelist() if n.endswith(".docx")]}))
+`], { input: Buffer.from(bytes), encoding:'utf8', maxBuffer:40 * 1024 * 1024 });
   assert.equal(result.status,0,result.stderr);
   return JSON.parse(result.stdout);
 });
@@ -43,11 +43,14 @@ test('200 actual DOCX files are independently readable; one venue correction reb
     renderDocx:FormatEngine.buildDocxBlob, alive:()=>true, progress:()=>{}};
   const all = await Batch.plan(template,csv,new Map(),adapters);
   const first = await inspect(await Batch.build(all,adapters));
-  assert.equal(first.included.length,200);
-  const previous = Batch.manifest(JSON.stringify(first));
+  assert.equal(first.index.included.length,200);
+  const priorHash = require('node:crypto').createHash('sha256').update(first.raw).digest('hex');
+  const previous = await Batch.readPrior(new File([first.raw], 'manifest.json'), priorHash);
+  const carryFiles = first.docs.filter(([name])=>name!=='doc-7.docx').map(([name,hex])=>new File([Buffer.from(hex,'hex')],name));
   const changed = await Batch.plan(template,csv.replace('组7,A区','组7,B区'),previous,adapters);
-  const diff = await inspect(await Batch.build(changed,adapters));
-  assert.deepEqual(diff.included,['7']);
-  assert.equal(diff.records[8].sha256,first.records[8].sha256);
-  assert.notEqual(diff.records[7].sha256,first.records[7].sha256);
+  const diff = await inspect(await Batch.build(changed,{...adapters,carryFiles}));
+  assert.deepEqual(diff.index.included,['7']);
+  assert.equal(diff.index.parent,priorHash);
+  assert.equal(diff.index.records[8].sha256,first.index.records[8].sha256);
+  assert.notEqual(diff.index.records[7].sha256,first.index.records[7].sha256);
 });

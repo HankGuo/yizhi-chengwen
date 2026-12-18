@@ -1,5 +1,5 @@
 // 一纸成文 · BYOK AI 拟稿（流式 SSE，OpenAI 兼容协议）
-// 用户的 API Key 只存本地 localStorage；拟稿请求由浏览器直发用户选择的服务商，本产品不经手材料
+// 密钥只在当前页面的内存中；请求由浏览器直发用户确认的接口。
 window.AI = (function () {
   const DEFAULTS = {
     baseUrl: 'https://api.deepseek.com',
@@ -14,12 +14,44 @@ window.AI = (function () {
     { name: 'OpenAI', base: 'https://api.openai.com/v1', model: 'gpt-4o-mini', note: '需海外支付方式' },
   ];
 
+  const configKey = 'yizhi.ai';
+  let sessionKey = '';
+  // Upgrade previous installs without silently retaining or sending an old key.
+  try {
+    const old = JSON.parse(localStorage.getItem(configKey) || '{}');
+    if (old && Object.prototype.hasOwnProperty.call(old, 'key')) {
+      localStorage.setItem(configKey, JSON.stringify({ baseUrl: old.baseUrl, model: old.model }));
+    }
+  } catch { /* Use defaults if browser storage is unavailable. */ }
+
   function getConfig() {
-    try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem('yizhi.ai') || '{}') }; }
-    catch { return { ...DEFAULTS }; }
+    try {
+      const stored = JSON.parse(localStorage.getItem(configKey) || '{}') || {};
+      return { baseUrl: stored.baseUrl || DEFAULTS.baseUrl, model: stored.model || DEFAULTS.model, key: sessionKey };
+    } catch { return { ...DEFAULTS, key: sessionKey }; }
   }
   function saveConfig(cfg) {
-    localStorage.setItem('yizhi.ai', JSON.stringify({ ...getConfig(), ...cfg }));
+    const { baseUrl, model } = { ...getConfig(), ...cfg };
+    sessionKey = String(cfg.key ?? sessionKey);
+    localStorage.setItem(configKey, JSON.stringify({ baseUrl, model }));
+  }
+
+  function endpoint(cfg) {
+    let url;
+    try { url = new URL(cfg.baseUrl); }
+    catch { throw new Error('请填写有效的 API URL。'); }
+    const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+    if (!(url.protocol === 'https:' || url.protocol === 'http:' && loopback) ||
+        url.username || url.password || url.search || url.hash) {
+      throw new Error('请使用无账号、密码、查询参数的 HTTPS 接口，或本机 HTTP 接口。');
+    }
+    return url.href.replace(/\/+$/, '') + '/chat/completions';
+  }
+
+  function confirmOutbound(cfg, labels) {
+    const target = endpoint(cfg);
+    return window.confirm('接收接口：' + target + '\n模型：' + cfg.model +
+      '\n本次发送：' + labels + '\n同时会向该接口发送 API Key。请勿发送涉密或未经授权的内容。\n继续吗？');
   }
 
   const SYSTEM_PROMPT = `你是一名在某党政机关办公室工作了二十年的资深笔杆子，精通《党政机关公文处理工作条例》和《党政机关公文格式》（GB/T 9704-2012），写的材料多次被上级转发。你的任务是根据用户给出的文种、要素和要点，写出可以直接进入排版环节的公文正文。
@@ -56,13 +88,13 @@ ${fields}
   }
 
   // 流式拟稿：AsyncGenerator 逐段产出
-  async function* draftStream({ wz, form, signal }) {
-    const cfg = getConfig();
+  async function* draftStream({ wz, form, signal, cfg = getConfig() }) {
     if (!cfg.key) throw Object.assign(new Error('尚未配置 API Key，请点击右上角「API 设置」'), { code: 'NO_KEY' });
-    const base = cfg.baseUrl.replace(/\/+$/, '');
+    const url = endpoint(cfg);
     let res;
     try {
-      res = await fetch(base + '/chat/completions', {
+      res = await fetch(url, {
+        redirect: 'error',
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cfg.key}` },
         body: JSON.stringify({
@@ -123,13 +155,13 @@ ${fields}
   }
 
   // 连接测试：发一个极小请求，返回 {ok, latencyMs, model, message}
-  async function testConnection() {
-    const cfg = getConfig();
+  async function testConnection(cfg = getConfig()) {
     if (!cfg.key) return { ok: false, message: '未填写 API Key' };
     const t0 = performance.now();
     try {
-      const base = cfg.baseUrl.replace(/\/+$/, '');
-      const res = await fetch(base + '/chat/completions', {
+      const url = endpoint(cfg);
+      const res = await fetch(url, {
+        redirect: 'error',
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cfg.key}` },
         body: JSON.stringify({ model: cfg.model, messages: [{ role: 'user', content: 'hi' }], max_tokens: 1 }),
@@ -145,5 +177,5 @@ ${fields}
     }
   }
 
-  return { getConfig, saveConfig, draftStream, testConnection, clean, SYSTEM_PROMPT, PRESETS, DEFAULTS };
+  return { getConfig, saveConfig, confirmOutbound, draftStream, testConnection, clean, SYSTEM_PROMPT, PRESETS, DEFAULTS };
 })();

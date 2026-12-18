@@ -207,6 +207,10 @@ window.App = (function () {
     const cfg = window.AI.getConfig();
     if (!cfg.key) { openSettings(); toast('请先在「API 设置」中配置你的 API Key', true); return; }
     if (state.aiCtrl) return;
+    try {
+      if (!window.AI.confirmOutbound(cfg, '选定文种、以下表单字段和篇幅（不发送正文、名单或文稿库）：' +
+          state.wz.fields.map(f => f.label).join('、'))) return;
+    } catch (e) { toast(e.message, true); return; }
     const btn = $('#aiBtn'), status = $('#aiStatus');
     btn.disabled = true;
     btn.innerHTML = '<span class="spin"></span> 正在拟稿…';
@@ -220,7 +224,7 @@ window.App = (function () {
     const request = JSON.stringify(source);
     let candidate = '';
     try {
-      for await (const partial of window.AI.draftStream({ wz: state.wz, form: source, signal: state.aiCtrl.signal })) {
+      for await (const partial of window.AI.draftStream({ wz: state.wz, form: source, signal: state.aiCtrl.signal, cfg })) {
         candidate = partial;
         status.textContent = '正在生成候选稿…已输出 ' + partial.length + ' 字，原稿未改动。';
       }
@@ -461,11 +465,18 @@ window.App = (function () {
   }
 
   async function testConn() {
-    window.AI.saveConfig({ baseUrl: $('#cfgBase').value.trim(), model: $('#cfgModel').value.trim(), key: $('#cfgKey').value.trim() });
+    const cfg = { baseUrl: $('#cfgBase').value.trim(), model: $('#cfgModel').value.trim(), key: $('#cfgKey').value.trim() };
     const box = $('#connResult');
+    try {
+      if (!cfg.key) throw Error('未填写 API Key');
+      if (!window.AI.confirmOutbound(cfg, '测试文本 hi（不发送文稿）')) return;
+    } catch (e) {
+      box.classList.remove('hidden', 'conn-ok'); box.classList.add('conn-fail');
+      box.textContent = e.message; return;
+    }
     box.classList.remove('hidden', 'conn-ok', 'conn-fail');
     box.textContent = '正在测试…';
-    const r = await window.AI.testConnection();
+    const r = await window.AI.testConnection(cfg);
     box.classList.add(r.ok ? 'conn-ok' : 'conn-fail');
     box.textContent = (r.ok ? '✓ ' : '✗ ') + r.message;
   }
@@ -473,7 +484,7 @@ window.App = (function () {
   function saveSettings() {
     window.AI.saveConfig({ baseUrl: $('#cfgBase').value.trim(), model: $('#cfgModel').value.trim(), key: $('#cfgKey').value.trim() });
     closeModals();
-    toast('已保存，Key 仅存于本机浏览器');
+    toast('已保存接口；Key 仅保留在当前页面，刷新即清除');
   }
 
   function openLicense() {
