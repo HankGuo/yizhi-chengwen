@@ -130,6 +130,19 @@ python3 tests/batch_e2e.py
 
 有本地 Chromium 时可跳过下载，设置 `CHROME_PATH` 为可执行文件路径。测试从本地页面填写免费文种，下载 DOCX 并解析段落、重开文稿、核对不同文稿间附件隔离；不调用 AI。正式使用前仍应在目标 WPS / Word 版本核对字体与分页。
 
+### 独立 Writer 兼容性验证（发布前可选）
+
+客户使用网页不需要装 LibreOffice。维护者可用已经安装的 LibreOffice Writer 复核实际生成的 DOCX：
+
+```sh
+node tests/writer-smoke.cjs  # PATH 中已有 soffice
+SOFFICE="/Applications/LibreOffice.app/Contents/MacOS/soffice" node tests/writer-smoke.cjs
+```
+
+测试生成四份虚构文档（通知和多项附件、上行请示和签发人、跨页长文、纪要），用独立临时配置的 Writer 打开并输出 PDF 与 UTF-8 文本：逐份检查 PDF 非空、有正确文件头和结束标识，指定正文、签发人、附件名称及长文末段仍可提取。校验拒绝空/不完整的 PDF 和缺关键字的文本。成功退出但缺输出也算失败；测试结束清理临时文件。不要把任意第三方或涉密文件用于这个脚本。
+
+这比只解包读取 XML 更进一步，但不是完整 OOXML schema 验证，也不证明分页、字体、版记或页码在客户的 Word/WPS 中正确。需要交付的模板仍应在目标版本实际打开打印布局，按实际文件保存验版卡。LibreOffice 本身也支持[邮件合并生成逐件文件](https://help.libreoffice.org/latest/en-US/text/swriter/01/01150000.html)；本工具的差异是中文模板、带可信旧件校验的差量补发和本地核件，不是首创批量生成。这里只调用本机 Writer，不重新分发 LibreOffice，也不改变网页、模板和 Skill 的许可范围。
+
 ## 目录结构
 
 ```
